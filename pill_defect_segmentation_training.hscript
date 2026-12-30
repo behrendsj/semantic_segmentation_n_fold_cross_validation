@@ -1,3 +1,4 @@
+
 from 'procedures/dl/dl_dataset' import *
 from 'procedures/dl/dl_evaluation' import *
 from 'procedures/dl/dl_preprocessing' import *
@@ -307,7 +308,7 @@ else
         * 
         set_dl_model_param (DLModelHandle, 'device', DLDevice)
         evaluate_dl_model (DLDataset, DLModelHandle, 'split', 'validation', GenParamEval, EvaluationResult, EvalParams)
-        write_dict (EvaluationResult, BaseName+'_eval_result.hdict',[], [])
+        write_dict (EvaluationResult, BaseName+IndexFold+'_eval_result.hdict',[], [])
         *evaluate_dl_model (DLDataset, DLModelHandle, 'split', 'test', GenParamEval, EvaluationResult, EvalParams)
         * 
         GenParamEvalDisplay := dict{display_mode: ['measures', 'absolute_confusion_matrix']}
