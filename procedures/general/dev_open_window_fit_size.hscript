@@ -1,0 +1,146 @@
+public proc dev_open_window_fit_size (tuple Row, tuple Column, tuple Width, tuple Height, tuple WidthLimit, tuple HeightLimit, out tuple WindowHandle)
+    '''
+    @short Open a new graphics window that preserves the aspect ratio of the given image size.
+    @description The procedure <proc:dev_open_window_fit_size> opens a new graphics window with a given minimum and maximum extent such that it preserves the aspect ratio of the given image size.
+    
+    The position of the new graphics window is given by the parameters Row and Column, which define the position of the upper left corner of the graphics window.
+    
+    The size of the new graphics window is determined such that the limits given in WidthLimit and HeightLimit are fulfilled and that the aspect ratio of the image size that is given in Width and Height is preserved. To restrict only the maximum size of the new graphics window, only one value must be passed in WidthLimit and HeightLimit, respectively. To restrict both the minimum and the maximum size, WidthLimit and HeightLimit must contain a tuple with two elements, each. The first element defines the minimum size and the second element defines the maximum size of the new graphics window.
+    
+    If it is not possible to set the window size such that all limits (minimum and maximum width and height as well as the aspect ratio of the given image size) are fulfilled, the limit for the minimum window size is neglected.
+    
+    If WidthLimit is empty or negative, the following default value is used: *[500,800]*.\
+    If HeightLimit is empty or negative, the following default value is used: *[400,600]*.
+    
+    
+    **Successor**: dev_display
+    
+    **Alternatives**: dev_open_window_fit_image, dev_open_window
+    
+    **See also**: dev_resize_window_fit_size, dev_resize_window_fit_image
+    @example *
+    * Open a new graphics window with the default size limits.
+    dev_open_window_fit_size (0, 0, 640, 480, -1, -1, WindowHandle1)
+    *
+    * Open a new graphics window at the position (50,50) with a
+    * minimum size of 300 x 200 and a maximum size of 600 x 400.
+    * The window is intended to display a large image with a width
+    * of 2000 pixel and a height of 15000 pixel while preserving the
+    * aspect ratio. Note that in this case the minimum width is
+    * neglected.
+    dev_open_window_fit_size (50, 50, 2000, 15000, [300,600], [400,800],
+                              WindowHandle2)
+    @keywords [open graphics window, set size of graphics window]
+    @parameters
+        @parameter Row
+            @description Row coordinate of the upper left corner of the new window.
+            @sem_type integer
+            @default_type integer
+            @type_list integer
+            @mixed_type false
+            @multivalue false
+            @default_value 0
+            @suggested_values [0, 10, 50, 100, 150, 200, 500]
+        @parameter Column
+            @description Column coordinate of the upper left corner of the new window.
+            @sem_type integer
+            @default_type integer
+            @type_list integer
+            @mixed_type false
+            @multivalue false
+            @default_value 0
+            @suggested_values [0, 10, 50, 100, 150, 200, 500]
+        @parameter Width
+            @description The width of the image to be displayed.
+            @sem_type integer
+            @default_type integer
+            @type_list integer
+            @mixed_type false
+            @multivalue false
+            @suggested_values [640, 800, 1024, 1280, 1400, 1600, 2048, 2800, 3200, 6400]
+        @parameter Height
+            @description The height of the image to be displayed.
+            @sem_type integer
+            @default_type integer
+            @type_list integer
+            @mixed_type false
+            @multivalue false
+            @suggested_values [480, 600, 768, 960, 1050, 1200, 1536, 2100, 2400, 4800]
+        @parameter WidthLimit
+            @description Limit for the window width.
+            @sem_type integer
+            @default_type integer
+            @type_list integer
+            @mixed_type false
+            @multivalue optional
+            @default_value '-1'
+            @suggested_values [300, 400, 500, 600, 800, 1000, '[400,600]', '[500,800]']
+        @parameter HeightLimit
+            @description Limit for the window height.
+            @sem_type integer
+            @default_type integer
+            @type_list integer
+            @mixed_type false
+            @multivalue optional
+            @default_value '-1'
+            @suggested_values [300, 400, 500, 600, 800, 1000, '[400,600]', '[500,800]']
+        @parameter WindowHandle
+            @description The window handle of the new graphics window.
+            @sem_type window
+            @default_type integer
+            @type_list integer
+            @mixed_type false
+            @multivalue false
+    '''
+
+    * This procedure open a new graphic window
+    * such that it fits into the limits specified by WidthLimit
+    * and HeightLimit, but also maintains the correct aspect ratio
+    * given by Width and Height.
+    * 
+    * If it is impossible to match the minimum and maximum extent requirements
+    * at the same time (f.e. if the image is very long but narrow),
+    * the maximum value gets a higher priority.
+    * 
+    * Parse input tuple WidthLimit
+    if (|WidthLimit| == 0 or WidthLimit < 0)
+        MinWidth := 500
+        MaxWidth := 800
+    elseif (|WidthLimit| == 1)
+        MinWidth := 0
+        MaxWidth := WidthLimit
+    else
+        MinWidth := WidthLimit[0]
+        MaxWidth := WidthLimit[1]
+    endif
+    * Parse input tuple HeightLimit
+    if (|HeightLimit| == 0 or HeightLimit < 0)
+        MinHeight := 400
+        MaxHeight := 600
+    elseif (|HeightLimit| == 1)
+        MinHeight := 0
+        MaxHeight := HeightLimit
+    else
+        MinHeight := HeightLimit[0]
+        MaxHeight := HeightLimit[1]
+    endif
+    * 
+    * Test, if window size has to be changed.
+    ResizeFactor := 1
+    * First, expand window to the minimum extents (if necessary).
+    if (MinWidth > Width or MinHeight > Height)
+        ResizeFactor := max([real(MinWidth) / Width,real(MinHeight) / Height])
+    endif
+    TempWidth := Width * ResizeFactor
+    TempHeight := Height * ResizeFactor
+    * Then, shrink window to maximum extents (if necessary).
+    if (MaxWidth < TempWidth or MaxHeight < TempHeight)
+        ResizeFactor := ResizeFactor * min([real(MaxWidth) / TempWidth,real(MaxHeight) / TempHeight])
+    endif
+    WindowWidth := Width * ResizeFactor
+    WindowHeight := Height * ResizeFactor
+    * Resize window
+    dev_open_window (Row, Column, WindowWidth, WindowHeight, 'black', WindowHandle)
+    dev_set_part (0, 0, Height - 1, Width - 1)
+    return ()
+endproc

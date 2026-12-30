@@ -1,0 +1,23 @@
+public proc dev_update_off ()
+    '''
+    @short Switch dev_update_pc, dev_update_var, and dev_update_window to 'off'.
+    @description This procedure sets the parameter ```DisplayMode``` of <op:dev_update_pc>, <op:dev_update_var> and <op:dev_update_window> to *'off'*.
+    
+    
+    **Alternatives**: dev_update_pc, dev_update_var, dev_update_window
+    
+    **See also**: dev_update_on
+    @example dev_update_off ()
+    * do something
+    dev_update_on ()
+    @keywords set update mode
+    '''
+
+    * This procedure sets different update settings to 'off'.
+    * This is useful to get the best performance and reduce overhead.
+    * 
+    * FIXME: no equivalent dev_update_pc ('off')
+    * FIXME: no equivalent dev_update_var ('off')
+    * FIXME: no equivalent dev_update_window ('off')
+    return ()
+endproc

@@ -1,0 +1,839 @@
+from './gen_arrow_contour_xld' import *
+
+public proc plot_tuple (tuple WindowHandle, tuple XValues, tuple YValues, tuple XLabel, tuple YLabel, tuple Color, tuple GenParamName, tuple GenParamValue)
+    '''
+    @short Plot tuples representing functions or curves in a coordinate system.
+    @description This procedure plots the functions or curves represented by the coordinates in XValues and YValues into the graphic window given in WindowHandle.
+    The axes of the coordinate system are labeled with XLabel and YLabel.
+    
+    In particular, following parameters can be set:
+    
+    - XValues: X values of the function to be plotted. \
+           If XValues is set to *[]*, it is internally set to 0,1,2,...,|YValues|-1. \
+           If XValues is a tuple of strings, the values are taken as categories.
+    
+    - YValues: Y values of the function(s) to be plotted.\
+              If YValues is set to *[]*, it is internally set to 0,1,2,...,|XValues|-1.
+              The number of y values must be equal to the number of x values
+              or an integral multiple. In the latter case,
+              multiple functions are plotted, that share the same x values.
+    
+    - XLabel: X-axis label.
+    
+    - YLabel: Y-axis label.
+    
+    - Color: Color of the plotted function. \
+    If *[]* is given, the currently set display color is used. \
+    If *'none'* is given, the function is not plotted, but only the coordinate axes as specified. \
+    If more than one color is given, multiple functions can be displayed in different colors.
+    
+    The appearance of the output can further be adapted using generic parameters given in GenParamName and GenParamValue:
+    
+    - GenParamName: Generic parameters to control the presentation.
+    
+         - *'axes_color'*: coordinate system color.\
+                 If *'none'* is given, no coordinate system is shown.\
+                 Default: *'white'*
+                      
+    
+         - *'style'*: Graph style.\
+                 Possible values: *'line'* (default), *'cross'*, *'step'*, *'filled'*
+    
+         - *'clip'*: Clip graph to coordinate system area.\
+                Possible values: *'no'* (default), *'yes'*
+    
+         - *'ticks'*: Control display of ticks on the axes.\
+                 If *'min_max_origin'* is given (default), ticks are shown 
+                 at the minimum and maximum values of the axes and at the
+                 intercept point of x- and y-axis.\
+                 If *'none'* is given, no ticks are shown.\
+                 If any number != *0* is given, it is interpreted as distance
+                 between the ticks.
+    
+         - *'ticks_x'*: Control display of ticks on x-axis only.
+    
+         - *'ticks_y'*: Control display of ticks on y-axis only.
+    
+         - *'format_x'*: Format of the values next to the ticks of the x-axis 
+                    (see <op:tuple_string> for more details).
+    
+         - *'format_y'*: Format of the values next to the ticks of the y-axis
+                    (see <op:tuple_string> for more details).
+    
+         - *'grid'*: Control display of grid lines within the coordinate system.\
+                If *'min_max_origin'* is given (default), grid lines are shown \
+                at the minimum and maximum values of the axes.
+                If *'none'* is given, no grid lines are shown.\
+                If any number != *0* is given, it is interpreted as distance
+                between the grid lines.
+    
+         - *'grid_x'*: Control display of grid lines for the x-axis only.
+    
+         - *'grid_y'*: Control display of grid lines for the y-axis only.
+    
+         - *'grid_color'*: Color of the grid.\
+                           Default: *'dim gray'*
+    
+         - *'margin'*: The distance in pixels of the coordinate system area
+                  to all four window borders.
+    
+         - *'margin_left'*: The distance in pixels of the coordinate system area
+                       to the left window border.
+    
+         - *'margin_right'*: The distance in pixels of the coordinate system area
+                        to the right window border.
+    
+         - *'margin_top'*: The distance in pixels of the coordinate system area
+                        to the upper window border.
+    
+         - *'margin_bottom'*: The distance in pixels of the coordinate system area
+                        to the lower window border.
+    
+         - *'start_x'*: Lowest x value of the x-axis.\
+                   Default: min(XValues)
+    
+         - *'end_x'*: Highest x value of the x-axis.\
+                 Default: max(XValues)
+    
+         - *'start_y'*: Lowest y value of the y-axis.\
+                   Default: min(YValues)
+    
+         - *'end_y'*: Highest y value of the y-axis.\
+                 Default: max(YValues)
+    
+         - *'axis_location_x'*: Either *'bottom'*, *'origin'*, or *'top'* to position the x-axis conveniently, or the Y coordinate of the intercept point of x- and y-axis.\
+                    (Used to be called *'origin_y'*)\
+                    Default: *'bottom'*
+                    
+    
+         - *'axis_location_y'*: Either *'left'*, *'origin'*, or *'right'* to position the y-axis conveniently, or the X coordinate of the intercept point of x- and y-axis.\
+                    (Used to be called *'origin_x'*)\
+                    Default: *'left'*
+    
+    
+    **Predecessor**: funct_1d_to_pairs
+    @example dev_open_window (0, 0, 512, 512, 'black', WindowHandle)
+    X := [-rad(180): 0.01: rad(180)]
+    Y1 := sin(X)
+    Y2 := (X * X) * 0.2 - 1
+    XLabel := 'x'
+    YLabel := 'y'
+    Color := ['medium slate blue', 'yellow']
+    GenParamName := []
+    GenParamValue := []
+    plot_tuple (WindowHandle, X, [Y1, Y2], XLabel, YLabel, Color, GenParamName, GenParamValue)
+    @keywords [plot, tuple, function, display, graph, curve]
+    @parameters
+        @parameter WindowHandle
+            @description Window handle in which the plot should be displayed.
+            @sem_type window
+            @default_type integer
+            @type_list integer
+            @mixed_type false
+            @multivalue false
+        @parameter XValues
+            @description X values of the function to be plotted.
+            @sem_type coordinates.x
+            @default_type real
+            @type_list real
+            @multivalue optional
+            @default_value []
+        @parameter YValues
+            @description Y values of the function to be plotted.
+            @sem_type coordinates.y
+            @default_type real
+            @type_list real
+            @multivalue optional
+        @parameter XLabel
+            @description Label of the x-axis.
+            @default_value []
+        @parameter YLabel
+            @description Label of the y-axis.
+            @default_value []
+        @parameter Color
+            @description Color of the function plot.
+            @sem_type color
+            @default_type string
+            @type_list string
+            @multivalue optional
+            @default_value []
+            @suggested_values ['red', 'green', 'yellow', 'white', 'black', 'cyan', 'magenta', 'blue', 'orange']
+        @parameter GenParamName
+            @description Names of generic parameters.
+            @sem_type string
+            @default_type string
+            @type_list string
+            @mixed_type false
+            @multivalue optional
+            @default_value []
+            @suggested_values ['axes_color', 'style', 'clip', 'ticks', 'ticks_x', 'ticks_y', 'grid', 'grid_x', 'grid_y', 'grid_color', 'margin', 'margin_left', 'margin_right', 'margin_top', 'margin_bottom', 'start_x', 'end_x', 'start_y', 'end_y', 'origin_y', 'origin_x', 'position_y']
+        @parameter GenParamValue
+            @description Generic parameter values.
+            @sem_type any
+            @default_type string
+            @type_list string
+            @mixed_type optional
+            @multivalue optional
+            @default_value []
+    '''
+
+    * This procedure plots tuples representing functions
+    * or curves in a coordinate system.
+    * 
+    * Input parameters:
+    * 
+    * XValues: X values of the function to be plotted
+    *          If XValues is set to [], it is internally set to 0,1,2,...,|YValues|-1.
+    *          If XValues is a tuple of strings, the values are taken as categories.
+    * 
+    * YValues: Y values of the function(s) to be plotted
+    *          If YValues is set to [], it is internally set to 0,1,2,...,|XValues|-1.
+    *          The number of y values must be equal to the number of x values
+    *          or an integral multiple. In the latter case,
+    *          multiple functions are plotted, that share the same x values.
+    * 
+    * XLabel: X-axis label
+    * 
+    * YLabel: Y-axis label
+    * 
+    * Color: Color of the plotted function
+    *        If [] is given, the currently set display color is used.
+    *        If 'none is given, the function is not plotted, but only
+    *        the coordinate axes as specified.
+    *        If more than one color is given, multiple functions
+    *        can be displayed in different colors.
+    * 
+    * GenParamName:  Generic parameters to control the presentation
+    *                Possible Values:
+    *    'axes_color': coordinate system color
+    *                  Default: 'white'
+    *                  If 'none' is given, no coordinate system is shown.
+    *    'style': Graph style
+    *             Possible values: 'line' (default), 'cross', 'step', 'filled'
+    *    'clip': Clip graph to coordinate system area
+    *            Possible values: 'yes', 'no' (default)
+    *    'ticks': Control display of ticks on the axes
+    *             If 'min_max_origin' is given (default), ticks are shown
+    *             at the minimum and maximum values of the axes and at the
+    *             intercept point of x- and y-axis.
+    *             If 'none' is given, no ticks are shown.
+    *             If any number != 0 is given, it is interpreted as distance
+    *             between the ticks.
+    *    'ticks_x': Control display of ticks on x-axis only
+    *    'ticks_y': Control display of ticks on y-axis only
+    *    'format_x': Format of the values next to the ticks of the x-axis
+    *                (see tuple_string for more details).
+    *    'format_y': Format of the values next to the ticks of the y-axis
+    *                (see tuple_string for more details).
+    *    'grid': Control display of grid lines within the coordinate system
+    *            If 'min_max_origin' is given (default), grid lines are shown
+    *            at the minimum and maximum values of the axes.
+    *            If 'none' is given, no grid lines are shown.
+    *            If any number != 0 is given, it is interpreted as distance
+    *            between the grid lines.
+    *    'grid_x': Control display of grid lines for the x-axis only
+    *    'grid_y': Control display of grid lines for the y-axis only
+    *    'grid_color': Color of the grid (default: 'dim gray')
+    *    'margin': The distance in pixels of the coordinate system area
+    *              to all four window borders.
+    *    'margin_left': The distance in pixels of the coordinate system area
+    *                   to the left window border.
+    *    'margin_right': The distance in pixels of the coordinate system area
+    *                    to the right window border.
+    *    'margin_top': The distance in pixels of the coordinate system area
+    *                  to the upper window border.
+    *    'margin_bottom': The distance in pixels of the coordinate system area
+    *                     to the lower window border.
+    *    'start_x': Lowest x value of the x-axis
+    *               Default: min(XValues)
+    *    'end_x': Highest x value of the x-axis
+    *             Default: max(XValues)
+    *    'start_y': Lowest y value of the y-axis
+    *               Default: min(YValues)
+    *    'end_y': Highest y value of the y-axis
+    *             Default: max(YValues)
+    *    'axis_location_x': Either 'bottom', 'origin', or 'top'
+    *                to position the x-axis conveniently,
+    *                or the Y coordinate of the intercept point of x- and y-axis.
+    *                Default: 'bottom'
+    *                (Used to be called 'origin_y')
+    *    'axis_location_y': Either 'left', 'origin', or 'right'
+    *                to position the y-axis conveniently,
+    *                or the X coordinate of the intercept point of x- and y-axis.
+    *                Default: 'left'
+    *                (Used to be called 'origin_x')
+    * 
+    * GenParamValue: Values of the generic parameters of GenericParamName
+    * 
+    * 
+    * Store current display settings
+    dev_get_window (PreviousWindowHandle)
+    dev_set_window (WindowHandle)
+    get_system ('clip_region', ClipRegion)
+    get_window_extents (WindowHandle, Row, Column, Width, Height)
+    get_part (WindowHandle, PartRow1, PartColumn1, PartRow2, PartColumn2)
+    get_rgb (WindowHandle, Red, Green, Blue)
+    get_draw (WindowHandle, DrawMode)
+    get_line_style (WindowHandle, OriginStyle)
+    * 
+    * Set display parameters
+    set_line_style (WindowHandle, [])
+    set_system ('clip_region', 'false')
+    dev_set_part (0, 0, Height - 1, Width - 1)
+    * 
+    * Check input coordinates
+    * 
+    if (XValues == [] and YValues == [])
+        * Neither XValues nor YValues are given:
+        * Set axes to interval [0,1]
+        XAxisEndValue := 1
+        YAxisEndValue := 1
+        XAxisStartValue := 0
+        YAxisStartValue := 0
+        XValuesAreStrings := false
+    else
+        if (XValues == [])
+            * XValues are omitted:
+            * Set equidistant XValues
+            XValues := [0:|YValues| - 1]
+            XValuesAreStrings := false
+        elseif (YValues == [])
+            * YValues are omitted:
+            * Set equidistant YValues
+            YValues := [0:|XValues| - 1]
+        endif
+        if (|YValues| % |XValues| != 0)
+            * Number of YValues does not match number of XValues
+            throw ('Number of YValues is no multiple of the number of XValues!')
+            return ()
+        endif
+        XValuesAreStrings := is_string_elem(XValues)
+        XValuesAreStrings := sum(XValuesAreStrings) == |XValuesAreStrings|
+        if (XValuesAreStrings)
+            * XValues are given as strings:
+            * Show XValues as ticks
+            XTickValues := XValues
+            XTicks := 1
+            * Set x-axis dimensions
+            XValues := [1:|XValues|]
+        endif
+        * Set default x-axis dimensions
+        if (|XValues| > 1)
+            XAxisStartValue := min(XValues)
+            XAxisEndValue := max(XValues)
+        else
+            XAxisEndValue := XValues[0] + 0.5
+            XAxisStartValue := XValues[0] - 0.5
+        endif
+    endif
+    * Set default y-axis dimensions
+    if (|YValues| > 1)
+        YAxisStartValue := min(YValues)
+        YAxisEndValue := max(YValues)
+    elseif (|YValues| == 1)
+        YAxisStartValue := YValues[0] - 0.5
+        YAxisEndValue := YValues[0] + 0.5
+    else
+        YAxisStartValue := 0
+        YAxisEndValue := 1
+    endif
+    * Set default interception point of x- and y- axis
+    YAxisPosition := 'default'
+    XAxisPosition := 'default'
+    * 
+    * Set more defaults
+    LeftBorder := Width * 0.1
+    RightBorder := Width * 0.1
+    UpperBorder := Height * 0.1
+    LowerBorder := Height * 0.1
+    AxesColor := 'white'
+    Style := 'line'
+    Clip := 'no'
+    XTicks := 'min_max_origin'
+    YTicks := 'min_max_origin'
+    XGrid := 'none'
+    YGrid := 'none'
+    GridColor := 'dim gray'
+    YPosition := 'left'
+    FormatX := 'default'
+    FormatY := 'default'
+    * 
+    * Parse generic parameters
+    * 
+    NumGenParamNames := |GenParamName|
+    NumGenParamValues := |GenParamValue|
+    if (NumGenParamNames != NumGenParamValues)
+        throw ('Number of generic parameter names does not match generic parameter values!')
+        return ()
+    endif
+    * 
+    for GenParamIndex := 0 to |GenParamName| - 1 by 1
+        * 
+        * Set 'axes_color'
+        if (GenParamName[GenParamIndex] == 'axes_color')
+            AxesColor := GenParamValue[GenParamIndex]
+            * 
+            * Set 'style'
+        elseif (GenParamName[GenParamIndex] == 'style')
+            Style := GenParamValue[GenParamIndex]
+            * 
+            * Set 'clip'
+        elseif (GenParamName[GenParamIndex] == 'clip')
+            Clip := GenParamValue[GenParamIndex]
+            if (Clip != 'yes' and Clip != 'no')
+                throw ('Unsupported clipping option: \'' + Clip + '\'')
+            endif
+            * 
+            * Set 'ticks'
+        elseif (GenParamName[GenParamIndex] == 'ticks')
+            XTicks := GenParamValue[GenParamIndex]
+            YTicks := GenParamValue[GenParamIndex]
+            * 
+            * Set 'ticks_x'
+        elseif (GenParamName[GenParamIndex] == 'ticks_x')
+            XTicks := GenParamValue[GenParamIndex]
+            * 
+            * Set 'ticks_y'
+        elseif (GenParamName[GenParamIndex] == 'ticks_y')
+            YTicks := GenParamValue[GenParamIndex]
+            * 
+            * Set 'grid'
+        elseif (GenParamName[GenParamIndex] == 'grid')
+            XGrid := GenParamValue[GenParamIndex]
+            YGrid := GenParamValue[GenParamIndex]
+            XGridTicks := XTicks
+            * 
+            * Set 'grid_x'
+        elseif (GenParamName[GenParamIndex] == 'grid_x')
+            XGrid := GenParamValue[GenParamIndex]
+            * 
+            * Set 'grid_y'
+        elseif (GenParamName[GenParamIndex] == 'grid_y')
+            YGrid := GenParamValue[GenParamIndex]
+            * 
+            * Set 'grid_color'
+        elseif (GenParamName[GenParamIndex] == 'grid_color')
+            GridColor := GenParamValue[GenParamIndex]
+            * 
+            * Set 'start_x'
+        elseif (GenParamName[GenParamIndex] == 'start_x')
+            XAxisStartValue := GenParamValue[GenParamIndex]
+            * 
+            * Set 'end_x'
+        elseif (GenParamName[GenParamIndex] == 'end_x')
+            XAxisEndValue := GenParamValue[GenParamIndex]
+            * 
+            * Set 'start_y'
+        elseif (GenParamName[GenParamIndex] == 'start_y')
+            YAxisStartValue := GenParamValue[GenParamIndex]
+            * 
+            * Set 'end_y'
+        elseif (GenParamName[GenParamIndex] == 'end_y')
+            YAxisEndValue := GenParamValue[GenParamIndex]
+            * 
+            * Set 'axis_location_y' (old name 'origin_x')
+        elseif (GenParamName[GenParamIndex] == 'axis_location_y' or GenParamName[GenParamIndex] == 'origin_x')
+            YAxisPosition := GenParamValue[GenParamIndex]
+            * 
+            * Set 'axis_location_x' (old name: 'origin_y')
+        elseif (GenParamName[GenParamIndex] == 'axis_location_x' or GenParamName[GenParamIndex] == 'origin_y')
+            XAxisPosition := GenParamValue[GenParamIndex]
+            * 
+            * Set 'margin'
+        elseif (GenParamName[GenParamIndex] == 'margin')
+            LeftBorder := GenParamValue[GenParamIndex]
+            RightBorder := GenParamValue[GenParamIndex]
+            UpperBorder := GenParamValue[GenParamIndex]
+            LowerBorder := GenParamValue[GenParamIndex]
+            * 
+            * Set 'margin_left'
+        elseif (GenParamName[GenParamIndex] == 'margin_left')
+            LeftBorder := GenParamValue[GenParamIndex]
+            * 
+            * Set 'margin_right'
+        elseif (GenParamName[GenParamIndex] == 'margin_right')
+            RightBorder := GenParamValue[GenParamIndex]
+            * 
+            * Set 'margin_top'
+        elseif (GenParamName[GenParamIndex] == 'margin_top')
+            UpperBorder := GenParamValue[GenParamIndex]
+            * 
+            * Set 'margin_bottom'
+        elseif (GenParamName[GenParamIndex] == 'margin_bottom')
+            LowerBorder := GenParamValue[GenParamIndex]
+        elseif (GenParamName[GenParamIndex] == 'format_x')
+            FormatX := GenParamValue[GenParamIndex]
+        elseif (GenParamName[GenParamIndex] == 'format_y')
+            FormatY := GenParamValue[GenParamIndex]
+        else
+            throw ('Unknown generic parameter: \'' + GenParamName[GenParamIndex] + '\'')
+        endif
+    endfor
+    * 
+    * Check consistency of start and end values
+    * of the axes.
+    if (XAxisStartValue > XAxisEndValue)
+        throw ('Value for \'start_x\' is greater than value for \'end_x\'')
+    endif
+    if (YAxisStartValue > YAxisEndValue)
+        throw ('Value for \'start_y\' is greater than value for \'end_y\'')
+    endif
+    * 
+    * Set the position of the y-axis.
+    if (YAxisPosition == 'default')
+        YAxisPosition := XAxisStartValue
+    endif
+    if (is_string(YAxisPosition) == 1)
+        if (YAxisPosition == 'left')
+            YAxisPosition := XAxisStartValue
+        elseif (YAxisPosition == 'right')
+            YAxisPosition := XAxisEndValue
+        elseif (YAxisPosition == 'origin')
+            YAxisPosition := 0
+        else
+            throw ('Unsupported axis_location_y: \'' + YAxisPosition + '\'')
+        endif
+    endif
+    * Set the position of the ticks on the y-axis
+    * depending of the location of the y-axis.
+    if (mean([XAxisStartValue,XAxisEndValue]) > YAxisPosition)
+        YTickDirection := 'right'
+    else
+        YTickDirection := 'left'
+    endif
+    * 
+    * Set the position of the x-axis.
+    if (XAxisPosition == 'default')
+        XAxisPosition := YAxisStartValue
+    endif
+    if (is_string(XAxisPosition) == 1)
+        if (XAxisPosition == 'bottom')
+            XAxisPosition := YAxisStartValue
+        elseif (XAxisPosition == 'top')
+            XAxisPosition := YAxisEndValue
+        elseif (XAxisPosition == 'origin')
+            XAxisPosition := 0
+        else
+            throw ('Unsupported axis_location_x: \'' + XAxisPosition + '\'')
+        endif
+    endif
+    * Set the position of the ticks on the y-axis
+    * depending of the location of the y-axis.
+    if (mean([YAxisStartValue,YAxisEndValue]) > XAxisPosition)
+        XTickDirection := 'up'
+    else
+        XTickDirection := 'down'
+    endif
+    * 
+    * Calculate basic pixel coordinates and scale factors
+    * 
+    XAxisWidthPx := Width - LeftBorder - RightBorder
+    XAxisWidth := XAxisEndValue - XAxisStartValue
+    if (XAxisWidth == 0)
+        XAxisStartValue := XAxisStartValue - 0.5
+        XAxisEndValue := XAxisEndValue + 0.5
+        XAxisWidth := 1
+    endif
+    XScaleFactor := XAxisWidthPx / real(XAxisWidth)
+    YAxisHeight := YAxisEndValue - YAxisStartValue
+    if (YAxisHeight == 0)
+        YAxisStartValue := YAxisStartValue - 0.5
+        YAxisEndValue := YAxisEndValue + 0.5
+        YAxisHeight := 1
+    endif
+    YAxisHeightPx := Height - LowerBorder - UpperBorder
+    if (YAxisHeightPx > 0)
+        YAxisHeightPx := YAxisHeightPx - TextHeightXLabel - 8
+    endif
+    YAxisHeightPx := max2(1, YAxisHeightPx)
+    YScaleFactor := YAxisHeightPx / real(YAxisHeight)
+    YAxisOffsetPx := (YAxisPosition - XAxisStartValue) * XScaleFactor
+    XAxisOffsetPx := (XAxisPosition - YAxisStartValue) * YScaleFactor
+    * 
+    * Display grid lines
+    * 
+    if (GridColor != 'none')
+        DotStyle := [5, 7]
+        set_line_style (WindowHandle, DotStyle)
+        dev_set_color (GridColor)
+        * 
+        * Display x grid lines
+        if (XGrid != 'none')
+            if (XGrid == 'min_max_origin')
+                * Calculate 'min_max_origin' grid line coordinates
+                if (YAxisPosition == XAxisStartValue)
+                    XGridValues := [XAxisStartValue,XAxisEndValue]
+                else
+                    XGridValues := [XAxisStartValue,YAxisPosition,XAxisEndValue]
+                endif
+            else
+                * Calculate equidistant grid line coordinates
+                XGridStart := ceil(XAxisStartValue / XGrid) * XGrid
+                XGridValues := [XGridStart:XGrid:XAxisEndValue]
+            endif
+            XCoord := (XGridValues - XAxisStartValue) * XScaleFactor
+            * Generate and display grid lines
+            for IndexGrid := 0 to |XGridValues| - 1 by 1
+                gen_contour_polygon_xld (ContourXGrid, [Height - LowerBorder,UpperBorder], [LeftBorder + XCoord[IndexGrid],LeftBorder + XCoord[IndexGrid]])
+                dev_display (ContourXGrid)
+            endfor
+        endif
+        * 
+        * Display y grid lines
+        if (YGrid != 'none')
+            if (YGrid == 'min_max_origin')
+                * Calculate 'min_max_origin' grid line coordinates
+                if (XAxisPosition == YAxisStartValue)
+                    YGridValues := [YAxisStartValue,YAxisEndValue]
+                else
+                    YGridValues := [YAxisStartValue,XAxisPosition,YAxisEndValue]
+                endif
+            else
+                * Calculate equidistant grid line coordinates
+                YGridStart := ceil(YAxisStartValue / YGrid) * YGrid
+                YGridValues := [YGridStart:YGrid:YAxisEndValue]
+            endif
+            YCoord := (YGridValues - YAxisStartValue) * YScaleFactor
+            * Generate and display grid lines
+            for IndexGrid := 0 to |YGridValues| - 1 by 1
+                gen_contour_polygon_xld (ContourYGrid, [Height - LowerBorder - YCoord[IndexGrid],Height - LowerBorder - YCoord[IndexGrid]], [LeftBorder,Width - RightBorder])
+                dev_display (ContourYGrid)
+            endfor
+        endif
+    endif
+    set_line_style (WindowHandle, [])
+    * 
+    * 
+    * Display the coordinate system axes
+    if (AxesColor != 'none')
+        * Display axes
+        dev_set_color (AxesColor)
+        gen_arrow_contour_xld (XArrow, Height - LowerBorder - XAxisOffsetPx, LeftBorder, Height - LowerBorder - XAxisOffsetPx, Width - RightBorder, 0, 0)
+        dev_display (XArrow)
+        gen_arrow_contour_xld (YArrow, Height - LowerBorder, LeftBorder + YAxisOffsetPx, UpperBorder, LeftBorder + YAxisOffsetPx, 0, 0)
+        dev_display (YArrow)
+        * Display labels
+        get_string_extents (WindowHandle, XLabel, Ascent, Descent, TextWidthXLabel, TextHeightXLabel)
+        get_string_extents (WindowHandle, YLabel, Ascent, Descent, TextWidthYLabel, TextHeightYLabel)
+        if (XLabel == [] or XLabel == '')
+            TextHeightXLabel := 0
+        endif
+        if (YTickDirection == 'right')
+            XLabelX := Width - RightBorder - TextWidthXLabel - 3
+            YLabelX := LeftBorder + 8 + YAxisOffsetPx
+        else
+            XLabelX := LeftBorder + 3
+            YLabelX := LeftBorder + YAxisOffsetPx - TextWidthYLabel - 8
+        endif
+        if (XTickDirection == 'up')
+            XLabelY := Height - LowerBorder - XAxisOffsetPx - TextHeightXLabel - 8
+            YLabelY := UpperBorder + 3
+        else
+            XLabelY := Height - LowerBorder - XAxisOffsetPx + 8
+            YLabelY := Height - LowerBorder - TextHeightYLabel - 3
+        endif
+        if (XLabel != [] and XLabel != '')
+            YAxisHeightPx := YAxisHeightPx - TextHeightXLabel - 8
+        endif
+        if (XLabel != [] and XLabel != '')
+            dev_disp_text (XLabel, 'image', XLabelY, XLabelX, AxesColor, 'box', 'false')
+        endif
+        if (YLabel != [] and YLabel != '')
+            dev_disp_text (YLabel, 'image', YLabelY, YLabelX, AxesColor, 'box', 'false')
+        endif
+    endif
+    * 
+    * Display ticks
+    * 
+    if (AxesColor != 'none')
+        dev_set_color (AxesColor)
+        if (XTicks != 'none')
+            * 
+            * Display x ticks
+            if (XValuesAreStrings)
+                * Display string XValues as categories
+                XTicks := |XValues| / |XTickValues|
+                XCoord := (XValues - XAxisStartValue) * XScaleFactor
+            else
+                * Display tick values
+                if (XTicks == 'min_max_origin')
+                    * Calculate 'min_max_origin' tick coordinates
+                    if (YAxisPosition == XAxisStartValue)
+                        XTickValues := [XAxisStartValue,XAxisEndValue]
+                    else
+                        XTickValues := [XAxisStartValue,YAxisPosition,XAxisEndValue]
+                    endif
+                else
+                    * Calculate equidistant tick coordinates
+                    XTickStart := ceil(XAxisStartValue / XTicks) * XTicks
+                    XTickValues := [XTickStart:XTicks:XAxisEndValue]
+                endif
+                * Remove ticks that are smaller than the x-axis start.
+                Indices := find(XTickValues [<] XAxisStartValue,1)
+                XCoord := (XTickValues - XAxisStartValue) * XScaleFactor
+                XCoord := remove(XCoord,Indices)
+                XTickValues := remove(XTickValues,Indices)
+                * 
+                if (FormatX == 'default')
+                    TypeTicks := type(XTicks)
+                    if (TypeTicks == H_TYPE_STRING)
+                        * String ('min_max_origin')
+                        * Format depends on actual values
+                        TypeTicks := type(XTickValues)
+                    endif
+                    if (TypeTicks == H_TYPE_INT)
+                        * Round to integer
+                        XTickValues := int(XTickValues)
+                    else
+                        * Use floating point numbers
+                        XTickValues := XTickValues$'.2f'
+                    endif
+                else
+                    XTickValues := XTickValues$FormatX
+                endif
+            endif
+            * Generate and display ticks
+            for IndexTicks := 0 to |XTickValues| - 1 by 1
+                get_string_extents (WindowHandle, XTickValues[IndexTicks], Ascent1, Descent1, TextWidthXTicks, TextHeightXTicks)
+                if (XTickDirection == 'up')
+                    gen_contour_polygon_xld (ContourXTick, [Height - LowerBorder - XAxisOffsetPx,Height - LowerBorder - XAxisOffsetPx - 5], [LeftBorder + XCoord[IndexTicks],LeftBorder + XCoord[IndexTicks]])
+                    dev_disp_text (XTickValues[IndexTicks], 'image', Height - LowerBorder + 2 - XAxisOffsetPx, LeftBorder + XCoord[IndexTicks], AxesColor, 'box', 'false')
+                else
+                    gen_contour_polygon_xld (ContourXTick, [Height - LowerBorder - XAxisOffsetPx + 5,Height - LowerBorder - XAxisOffsetPx], [LeftBorder + XCoord[IndexTicks],LeftBorder + XCoord[IndexTicks]])
+                    dev_disp_text (XTickValues[IndexTicks], 'image', Height - LowerBorder - 2 * TextHeightXTicks - XAxisOffsetPx, LeftBorder + XCoord[IndexTicks], AxesColor, 'box', 'false')
+                endif
+                dev_display (ContourXTick)
+            endfor
+        endif
+        * 
+        if (YTicks != 'none')
+            * 
+            * Display y ticks
+            if (YTicks == 'min_max_origin')
+                * Calculate 'min_max_origin' tick coordinates
+                if (XAxisPosition == YAxisStartValue)
+                    YTickValues := [YAxisStartValue,YAxisEndValue]
+                else
+                    YTickValues := [YAxisStartValue,XAxisPosition,YAxisEndValue]
+                endif
+            else
+                * Calculate equidistant tick coordinates
+                YTickStart := ceil(YAxisStartValue / YTicks) * YTicks
+                YTickValues := [YTickStart:YTicks:YAxisEndValue]
+            endif
+            * Remove ticks that are smaller than the y-axis start.
+            Indices := find(YTickValues [<] YAxisStartValue,1)
+            YCoord := (YTickValues - YAxisStartValue) * YScaleFactor
+            YCoord := remove(YCoord,Indices)
+            YTickValues := remove(YTickValues,Indices)
+            * 
+            if (FormatY == 'default')
+                TypeTicks := type(YTicks)
+                if (TypeTicks == H_TYPE_STRING)
+                    * String ('min_max_origin')
+                    * Format depends on actual values
+                    TypeTicks := type(YTickValues)
+                endif
+                if (TypeTicks == H_TYPE_INT)
+                    * Round to integer
+                    YTickValues := int(YTickValues)
+                else
+                    * Use floating point numbers
+                    YTickValues := YTickValues$'.2f'
+                endif
+            else
+                YTickValues := YTickValues$FormatY
+            endif
+            * Generate and display ticks
+            for IndexTicks := 0 to |YTickValues| - 1 by 1
+                get_string_extents (WindowHandle, YTickValues[IndexTicks], Ascent1, Descent1, TextWidthYTicks, TextHeightYTicks)
+                if (YTickDirection == 'right')
+                    gen_contour_polygon_xld (ContourYTick, [Height - LowerBorder - YCoord[IndexTicks],Height - LowerBorder - YCoord[IndexTicks]], [LeftBorder + YAxisOffsetPx,LeftBorder + YAxisOffsetPx + 5])
+                    dev_disp_text (YTickValues[IndexTicks], 'image', Height - LowerBorder - TextHeightYTicks + 3 - YCoord[IndexTicks], LeftBorder - TextWidthYTicks - 2 + YAxisOffsetPx, AxesColor, 'box', 'false')
+                else
+                    gen_contour_polygon_xld (ContourYTick, [Height - LowerBorder - YCoord[IndexTicks],Height - LowerBorder - YCoord[IndexTicks]], [LeftBorder + YAxisOffsetPx - 5,LeftBorder + YAxisOffsetPx])
+                    dev_disp_text (YTickValues[IndexTicks], 'image', Height - LowerBorder - TextHeightYTicks + 3 - YCoord[IndexTicks], LeftBorder + 2 + YAxisOffsetPx, AxesColor, 'box', 'false')
+                endif
+                dev_display (ContourYTick)
+            endfor
+        endif
+    endif
+    * 
+    * Display function plot
+    * 
+    if (Color != 'none')
+        if (XValues != [] and YValues != [])
+            Num := |YValues| / |XValues|
+            * 
+            * Iterate over all functions to be displayed
+            for I := 0 to Num - 1 by 1
+                * Select y values for current function
+                YSelected := YValues[I * |XValues|:(I + 1) * |XValues| - 1]
+                * Set color
+                if (Color == [])
+                    set_rgb (WindowHandle, Red, Green, Blue)
+                else
+                    dev_set_color (Color[I % |Color|])
+                endif
+                * 
+                * Display in different styles
+                * 
+                if (Style == 'line' or Style == [])
+                    * Line
+                    gen_contour_polygon_xld (Contour, Height - LowerBorder - YSelected * YScaleFactor + YAxisStartValue * YScaleFactor, XValues * XScaleFactor + LeftBorder - XAxisStartValue * XScaleFactor)
+                    * Clip, if necessary
+                    if (Clip == 'yes')
+                        clip_contours_xld (Contour, Contour, UpperBorder, LeftBorder, Height - LowerBorder, Width - RightBorder)
+                    endif
+                    dev_display (Contour)
+                elseif (Style == 'cross')
+                    * Cross
+                    gen_cross_contour_xld (Cross, Height - LowerBorder - YSelected * YScaleFactor + YAxisStartValue * YScaleFactor, XValues * XScaleFactor + LeftBorder - XAxisStartValue * XScaleFactor, 6, 0.785398)
+                    * Clip, if necessary
+                    if (Clip == 'yes')
+                        clip_contours_xld (Cross, Cross, UpperBorder, LeftBorder, Height - LowerBorder, Width - RightBorder)
+                    endif
+                    dev_display (Cross)
+                elseif (Style == 'filled')
+                    * Filled
+                    Y1Selected := [0 + XAxisPosition,YSelected,0 + XAxisPosition]
+                    X1Selected := [min(XValues),XValues,max(XValues)]
+                    dev_set_draw ('fill')
+                    gen_region_polygon_filled (Filled, Height - LowerBorder - Y1Selected * YScaleFactor + YAxisStartValue * YScaleFactor, X1Selected * XScaleFactor + LeftBorder - XAxisStartValue * XScaleFactor)
+                    * Clip, if necessary
+                    if (Clip == 'yes')
+                        clip_region (Filled, Filled, UpperBorder, LeftBorder, Height - LowerBorder, Width - RightBorder)
+                    endif
+                    dev_display (Filled)
+                elseif (Style == 'step')
+                    gen_empty_obj (Stair)
+                    for Index := 0 to |XValues| - 2 by 1
+                        Row1 := Height - LowerBorder - YSelected[Index] * YScaleFactor + YAxisStartValue * YScaleFactor
+                        Row2 := Height - LowerBorder - YSelected[Index + 1] * YScaleFactor + YAxisStartValue * YScaleFactor
+                        Col1 := XValues[Index] * XScaleFactor + LeftBorder - XAxisStartValue * XScaleFactor
+                        Col2 := XValues[Index + 1] * XScaleFactor + LeftBorder - XAxisStartValue * XScaleFactor
+                        gen_contour_polygon_xld (StairTmp, [Row1,Row1,Row2], [Col1,Col2,Col2])
+                        concat_obj (Stair, StairTmp, Stair)
+                    endfor
+                    union_adjacent_contours_xld (Stair, Stair, 0.1, 0.1, 'attr_keep')
+                    if (Clip == 'yes')
+                        clip_contours_xld (Stair, Stair, UpperBorder, LeftBorder, Height - LowerBorder, Width - RightBorder)
+                    endif
+                    dev_display (Stair)
+                else
+                    throw ('Unsupported style: ' + Style)
+                endif
+            endfor
+        endif
+    endif
+    * 
+    * 
+    * Reset original display settings
+    dev_set_part (PartRow1, PartColumn1, PartRow2, PartColumn2)
+    dev_set_window (PreviousWindowHandle)
+    set_rgb (WindowHandle, Red, Green, Blue)
+    dev_set_draw (DrawMode)
+    set_line_style (WindowHandle, OriginStyle)
+    set_system ('clip_region', ClipRegion)
+    return ()
+endproc

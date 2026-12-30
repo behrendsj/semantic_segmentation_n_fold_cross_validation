@@ -1,0 +1,349 @@
+public proc dev_display_pie_chart (tuple WindowHandle, tuple Ratios, tuple Row, tuple Column, tuple Radius, tuple Colors, tuple GenParam)
+    '''
+    @short Display a pie chart inside a window.
+    @description This procedure draws a pie-chart into the given WindowHandle with its center at the point (Row, Column) and the given Radius.
+    
+    Ratios determines the number of sectors and their angle. Note, Ratios should sum up to 1.0 and they are rescaled if the sum does not differ more than 0.1.
+    Colors is a tuple of strings determining the colors used for the pie-chart sectors. In order to do so it needs to have the same length as Ratios. Otherwise it can be set to an empty tuple, resulting in random distinct colors.
+    
+    The dictionary GenParam supports the following key/value pairs:
+    - ```'title'```: Set the given string as title on the top of the pie chart.
+    - ```'title_color'```: Set the color used to display the title.
+    - ```'footnote'```: Set the given string as footnote on the bottom of the pie chart.
+    - ```'footnote_color'```: Set the color used to display the footnote.
+    @parameters
+        @parameter WindowHandle
+            @description Window handle, where the pie chart is displayed.
+            @sem_type handle
+            @default_type integer
+            @type_list integer
+            @mixed_type false
+            @multivalue false
+            @default_value 'WindowHandle'
+        @parameter Ratios
+            @description Tuple of ratios determining the pie chart sectors.
+            @sem_type real
+            @default_type real
+            @type_list real
+            @multivalue optional
+            @default_value 'Ratios'
+        @parameter Row
+            @description Row coordinate of the pie chart center.
+            @sem_type real
+            @default_type real
+            @type_list real
+            @multivalue false
+            @default_value 'Row'
+        @parameter Column
+            @description Column coordinate of the pie chart center.
+            @sem_type real
+            @default_type real
+            @type_list real
+            @multivalue false
+            @default_value 'Column'
+        @parameter Radius
+            @description Radius of the pie chart.
+            @sem_type real
+            @default_type real
+            @type_list real
+            @multivalue false
+            @default_value 'Radius'
+        @parameter Colors
+            @description Colors of the pie chart sectors.
+            @sem_type string
+            @default_type string
+            @type_list string
+            @multivalue true
+            @default_value 'Colors'
+        @parameter GenParam
+            @description Dictionary containing generic parameters.
+            @sem_type any
+            @default_type integer
+            @type_list integer
+            @mixed_type false
+            @multivalue false
+            @default_value []
+    '''
+
+    * 
+    * Draw a pie-chart into the active window.
+    * 
+    * Check input Ratios.
+    if (sum(Ratios [<] 0.0) > 0)
+        throw ('Values of parameter Ratios must be positive.')
+    endif
+    Tolerance := 0.1
+    if (abs(1 - sum(Ratios)) >= Tolerance)
+        throw ('Sum of Ratios differs too much from 1.')
+    endif
+    * 
+    * Get current window handle.
+    dev_get_window (InitialWindowHandle)
+    * In case there is no open window, no initial values are to be reset.
+    NoInitialWindow := 0
+    if (InitialWindowHandle == -1)
+        NoInitialWindow := 1
+    else
+        * Get current set color.
+        get_rgba (InitialWindowHandle, Red, Green, Blue, Alpha)
+        InitialColor := []
+        for IndexColor := 0 to |Red| - 1 by 1
+            Color_RGBA := '#' + Red[IndexColor]$'2x' + Green[IndexColor]$'2x' + Blue[IndexColor]$'2x' + Alpha[IndexColor]$'2x'
+            tuple_regexp_replace (Color_RGBA, [' ', 'replace_all'], '0', Color_RGBA)
+            InitialColor := [InitialColor,Color_RGBA]
+        endfor
+    endif
+    dev_set_window (WindowHandle)
+    * 
+    * In case no segment colors are specified, generate random colors.
+    if (|Colors| == 0)
+        * Generate random colors.
+        get_distinct_colors (|Ratios|, true, 0, 220, Colors)
+    endif
+    * 
+    * Set default parameters.
+    Title := []
+    TitleColor := 'white'
+    Footnote := []
+    FootnoteColor := 'white'
+    * Get generic parameters.
+    if (|GenParam| > 0)
+        get_dict_param (GenParam, 'key_exists', 'title', TitleKeyExists)
+        get_dict_param (GenParam, 'key_exists', 'title_color', TitleColorKeyExists)
+        get_dict_param (GenParam, 'key_exists', 'footnote', FootnoteKeyExists)
+        get_dict_param (GenParam, 'key_exists', 'footnote_color', FootnoteColorKeyExists)
+        * 
+        * Title text.
+        if (TitleKeyExists)
+            get_dict_tuple (GenParam, 'title', GivenTitle)
+            if (not is_string(GivenTitle) or strlen(GivenTitle) < 1)
+                throw ('Invalid value for key \'title\'')
+            endif
+            Title := GivenTitle
+        endif
+        * Title color.
+        if (TitleColorKeyExists)
+            get_dict_tuple (GenParam, 'title_color', GivenTitleColor)
+            if (not is_string(GivenTitleColor))
+                throw ('Invalid value for key \'title_color\'')
+            endif
+            try
+                dev_set_color (GivenTitleColor)
+            catch (Exception)
+                throw ('Invalid value for key \'title_color\'')
+            endtry
+            TitleColor := GivenTitleColor
+        endif
+        * 
+        * Footnote text.
+        if (FootnoteKeyExists)
+            get_dict_tuple (GenParam, 'footnote', GivenFootnote)
+            if (not is_string(GivenFootnote) or strlen(GivenFootnote) < 1)
+                throw ('Invalid value for key \'footnote\'')
+            endif
+            Footnote := GivenFootnote
+        endif
+        * Footnote color.
+        if (FootnoteColorKeyExists)
+            get_dict_tuple (GenParam, 'footnote_color', GivenFootnoteColor)
+            if (not is_string(GivenFootnoteColor))
+                throw ('Invalid value for key \'footnote_color\'')
+            endif
+            try
+                dev_set_color (GivenFootnoteColor)
+            catch (Exception)
+                throw ('Invalid value for key \'footnote_color\'')
+            endtry
+            FootnoteColor := GivenFootnoteColor
+        endif
+    endif
+    FullCircleAngle := 2 * 3.14159
+    StartAngle := 0
+    * 
+    * Generate circle-sectors.
+    Ratios := Ratios / sum(Ratios)
+    DrawColors := []
+    gen_empty_obj (Sectors)
+    for K := 0 to |Ratios| - 1 by 1
+        if (Ratios[K] > 0)
+            EndAngle := StartAngle + Ratios[K] * FullCircleAngle
+            gen_circle_contour_xld (Arc, Row, Column, Radius, StartAngle, EndAngle, 'positive', 1)
+            get_contour_xld (Arc, Rows, Columns)
+            gen_contour_polygon_xld (Sector, [Row,Rows,Row], [Column,Columns,Column])
+            StartAngle := EndAngle
+            DrawColors := [DrawColors,Colors[K]]
+            concat_obj (Sectors, Sector, Sectors)
+        endif
+    endfor
+    * Rotate 90 degrees such that the first sector starts at the top.
+    hom_mat2d_identity (HomMat2DIdentity)
+    hom_mat2d_rotate (HomMat2DIdentity, 0.25 * FullCircleAngle, Row, Column, HomMat2DRotate)
+    affine_trans_contour_xld (Sectors, Sectors, HomMat2DRotate)
+    * 
+    * Display sectors.
+    dev_set_window (WindowHandle)
+    get_contour_style (WindowHandle, ContourStyle)
+    dev_set_contour_style ('stroke_and_fill')
+    dev_set_color (DrawColors)
+    dev_display (Sectors)
+    * (Optional) title.
+    if (Title != [])
+        get_string_extents (WindowHandle, Title, Ascent, Descent, Width, Height)
+        dev_disp_text (Title, 'image', Row - Radius - Height - Ascent - Descent, Column - Width / 2, TitleColor, 'box', 'false')
+    endif
+    * (Optional) footnote.
+    if (Footnote != [])
+        get_string_extents (WindowHandle, Footnote, Ascent, Descent, Width, Height)
+        dev_disp_text (Footnote, 'image', Row + Radius - Height + Ascent + Descent, Column - Width / 2, FootnoteColor, 'box', 'false')
+    endif
+    dev_set_contour_style (ContourStyle)
+    * 
+    * Reset original window and colors (and close the window in case there was none open).
+    if (NoInitialWindow)
+        dev_close_window ()
+    else
+        dev_set_window (InitialWindowHandle)
+        dev_set_color (InitialColor)
+    endif
+    return ()
+endproc
+
+
+private proc get_distinct_colors (tuple NumColors, tuple Random, tuple StartColor, tuple EndColor, out tuple Colors)
+    '''
+    @short Generate NumColors distinct colors
+    @description This procedure generates NumColors distinct colors returned as vector Colors.
+    Random is a boolean, determining if the returned colors are generated randomly (1 or 'true') or not (0 or 'false').
+    StartColor and EndColor determine the start- and end-angle of the circle sector in HLS color space, within which the hue values for the colors are sampled.
+    
+    The resulting Colors is a vector of NumColors [R,G,B] tuples, where the single color values are given as strings of hexadecimal numbers.
+    
+    StartColor and EndColor have to be integers within the range [0, 255], where 0 corresponds to zero degrees and 255 corresponds to 360 degrees.
+    Note, that for a StartColor of zero and EndColor close to 255, the first and the last of the generated colors look very similar.
+    As 0 and 255 both correspond to the same point on the hue-color-circle, it is also possible to set a StartColor that is larger than EndColor.
+    @parameters
+        @parameter NumColors
+            @description Number of colors to be generated.
+            @sem_type integer
+            @multivalue false
+            @default_value 'NumColors'
+        @parameter Random
+            @description If true, the colors are generated randomly and they differ for each call of get_distinct_colors, except if a random seed is set.
+            If false, the colors are generated deterministically.
+            @sem_type integer
+            @default_type string
+            @type_list string
+            @multivalue false
+            @default_value false
+            @suggested_values [true, false]
+        @parameter StartColor
+            @description Corresponds to he start-angle of the circle sector where the hue-values of the colors are sampled in HLS-color-space. Range [0, 255] corresponds to degrees of [0, 360].
+            @sem_type integer
+            @default_type integer
+            @type_list integer
+            @multivalue false
+            @default_value 0
+            @min_value 0
+            @max_value 254
+        @parameter EndColor
+            @description Corresponds to the end-angle of the circle sector where the hue-values of the colors are sampled in HLS-color-space. Range [0, 255] corresponds to degrees of [0, 360].
+            @sem_type integer
+            @default_type integer
+            @type_list integer
+            @mixed_type false
+            @multivalue false
+            @default_value 255
+            @min_value 1
+            @max_value 255
+        @parameter Colors
+            @description Tuple of NumColors RGB color values given as hex-strings.
+            @sem_type color
+            @default_type string
+            @type_list string
+            @mixed_type false
+            @multivalue optional
+    '''
+
+    * 
+    * We get distinct color-values first in HLS color-space.
+    * Assumes hue [0, EndColor), lightness [0, 1), saturation [0, 1).
+    * 
+    * Parameter checks.
+    * NumColors.
+    if (NumColors < 1)
+        throw ('NumColors should be at least 1')
+    endif
+    if (not is_int(NumColors))
+        throw ('NumColors should be of type int')
+    endif
+    if (|NumColors| != 1)
+        throw ('NumColors should have length 1')
+    endif
+    * Random.
+    if (Random != 0 and Random != 1)
+        tuple_is_string (Random, IsString)
+        if (IsString)
+            Random := Random == 'true' or 'false'
+        else
+            throw ('Random should be either true or false')
+        endif
+    endif
+    * StartColor.
+    if (|StartColor| != 1)
+        throw ('StartColor should have length 1')
+    endif
+    if (StartColor < 0 or StartColor > 255)
+        throw ('StartColor should be in the range [0, 255]')
+    endif
+    if (not is_int(StartColor))
+        throw ('StartColor should be of type int')
+    endif
+    * EndColor.
+    if (|EndColor| != 1)
+        throw ('EndColor should have length 1')
+    endif
+    if (EndColor < 0 or EndColor > 255)
+        throw ('EndColor should be in the range [0, 255]')
+    endif
+    if (not is_int(EndColor))
+        throw ('EndColor should be of type int')
+    endif
+    * 
+    * Color generation.
+    if (StartColor > EndColor)
+        EndColor := EndColor + 255
+    endif
+    if (NumColors != 1)
+        Hue := (StartColor + int((EndColor - StartColor) * real([0:NumColors - 1]) / real(NumColors - 1))) % 255
+    else
+        Hue := mean([StartColor,EndColor])
+    endif
+    if (Random)
+        Hue := Hue[sort_index(rand(NumColors))]
+        Lightness := int((5.0 + rand(NumColors)) * 255.0 / 10.0)
+        Saturation := int((9.0 + rand(NumColors)) * 255.0 / 10.0)
+    else
+        Lightness := int(gen_tuple_const(NumColors,0.55) * 255.0)
+        Saturation := int(gen_tuple_const(NumColors,0.95) * 255.0)
+    endif
+    * 
+    * Write colors to a 3-channel image in order to transform easier.
+    gen_image_const (HLSImageH, 'byte', 1, NumColors)
+    gen_image_const (HLSImageL, 'byte', 1, NumColors)
+    gen_image_const (HLSImageS, 'byte', 1, NumColors)
+    get_region_points (HLSImageH, Rows, Columns)
+    set_grayval (HLSImageH, Rows, Columns, Hue)
+    set_grayval (HLSImageL, Rows, Columns, Lightness)
+    set_grayval (HLSImageS, Rows, Columns, Saturation)
+    * 
+    * Convert from HLS to RGB.
+    trans_to_rgb (HLSImageH, HLSImageL, HLSImageS, ImageR, ImageG, ImageB, 'hls')
+    * 
+    * Get RGB-values and transform to Hex.
+    get_grayval (ImageR, Rows, Columns, Red)
+    get_grayval (ImageG, Rows, Columns, Green)
+    get_grayval (ImageB, Rows, Columns, Blue)
+    Colors := '#' + Red$'02x' + Green$'02x' + Blue$'02x'
+    return ()
+    * 
+endproc

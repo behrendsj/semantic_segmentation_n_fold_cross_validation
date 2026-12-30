@@ -1,0 +1,140 @@
+public proc list_image_files (tuple ImageDirectory, tuple Extensions, tuple Options, out tuple ImageFiles)
+    '''
+    @short Get all image files under the given path
+    @description This procedure returns all files in a given directory ImageDirectory with one of the suffixes specified in Extensions.
+    
+    It is possible to use a tuple with multiple directories as input ImageDirectory. If a directory is not found locally, the respective directory is searched under %HALCONIMAGES%/ImageDirectory. See the `Installation Guide` for further information in case %HALCONIMAGES% is not set.
+    
+    If Extensions is set to *'default'* or the empty string *''*, all image suffixes supported by HALCON are used.
+    
+    The parameter Options is used as in the operator <op:list_files> (see <op:list_files> for details), except that the *'files'* option is always used. Note that the *'directories'* option has no effect but increases runtime, because only files are returned.
+    
+    
+    **Predecessor**: list_files
+    
+    **Successor**: read_image
+    
+    **Alternatives**: list_files
+    
+    **See also**: list_files
+    @example list_image_files ('.',[] ,[] , ImageFiles)
+    for Index := 1 to |ImageFiles|  by 1
+        read_image (Image,ImageFiles[Index-1])
+    *     do something
+    endfor
+    @keywords list image files
+    @parameters
+        @parameter ImageDirectory
+            @description The image directory
+            @sem_type filename.dir
+            @default_type string
+            @type_list string
+            @mixed_type false
+            @multivalue optional
+        @parameter Extensions
+            @description A string tuple containing the extensions to be found e.g. ['png','tif',jpg'] or others
+            @sem_type string
+            @default_type string
+            @type_list string
+            @mixed_type false
+            @multivalue optional
+            @default_value 'default'
+            @suggested_values ['ima', 'bmp', 'jpg', 'png', 'tiff', 'tif', 'gif', 'jpeg', 'pcx', 'pgm', 'ppm', 'pbm', 'xwd', 'pnm']
+        @parameter Options
+            @description Processing options
+            @sem_type string
+            @default_type string
+            @type_list string
+            @multivalue optional
+            @default_value []
+            @suggested_values ['recursive', 'follow_links', 'max_depth 5']
+        @parameter ImageFiles
+            @description A tuple of all found image file names
+            @sem_type filename.read
+            @default_type string
+            @type_list string
+            @mixed_type false
+            @multivalue optional
+    '''
+
+    * This procedure returns all files in a given directory
+    * with one of the suffixes specified in Extensions.
+    * 
+    * Input parameters:
+    * ImageDirectory: Directory or a tuple of directories with images.
+    *    If a directory is not found locally, the respective directory
+    *    is searched under %HALCONIMAGES%/ImageDirectory.
+    *    See the Installation Guide for further information
+    *    in case %HALCONIMAGES% is not set.
+    * Extensions: A string tuple containing the extensions to be found
+    *    e.g. ['png','tif',jpg'] or others
+    * If Extensions is set to 'default' or the empty string '',
+    *    all image suffixes supported by HALCON are used.
+    * Options: as in the operator list_files, except that the 'files'
+    *    option is always used. Note that the 'directories' option
+    *    has no effect but increases runtime, because only files are
+    *    returned.
+    * 
+    * Output parameter:
+    * ImageFiles: A tuple of all found image file names
+    * 
+    if (Extensions == [] or Extensions == '' or Extensions == 'default')
+        Extensions := ['ima', 'tif', 'tiff', 'gif', 'bmp', 'jpg', 'jpeg', 'jp2', 'jxr', 'png', 'pcx', 'ras', 'xwd', 'pbm', 'pnm', 'pgm', 'ppm']
+        * 
+    endif
+    ImageFiles := []
+    * Loop through all given image directories.
+    for ImageDirectoryIndex := 0 to |ImageDirectory| - 1 by 1
+        ImageFilesTmp := []
+        CurrentImageDirectory := ImageDirectory[ImageDirectoryIndex]
+        if (CurrentImageDirectory == '')
+            CurrentImageDirectory := '.'
+        endif
+        get_system ('image_dir', HalconImages)
+        get_system ('operating_system', OS)
+        if (OS{0:2} == 'Win')
+            HalconImages := split(HalconImages,';')
+        else
+            HalconImages := split(HalconImages,':')
+        endif
+        Directories := CurrentImageDirectory
+        for Index := 0 to |HalconImages| - 1 by 1
+            Directories := [Directories,HalconImages[Index] + '/' + CurrentImageDirectory]
+        endfor
+        tuple_strlen (Directories, Length)
+        tuple_gen_const (|Length|, false, NetworkDrive)
+        if (OS{0:2} == 'Win')
+            for Index := 0 to |Length| - 1 by 1
+                if (strlen(Directories[Index]) > 1)
+                    tuple_str_first_n (Directories[Index], 1, Substring)
+                    if (Substring == '//' or Substring == '\\\\')
+                        NetworkDrive[Index] := true
+                    endif
+                endif
+            endfor
+        endif
+        ImageFilesTmp := []
+        for Index := 0 to |Directories| - 1 by 1
+            file_exists (Directories[Index], FileExists)
+            if (FileExists)
+                list_files (Directories[Index], ['files',Options], AllFiles)
+                ImageFilesTmp := []
+                for i := 0 to |Extensions| - 1 by 1
+                    tuple_regexp_select (AllFiles, ['.*' + Extensions[i] + '$','ignore_case'], Selection)
+                    ImageFilesTmp := [ImageFilesTmp,Selection]
+                endfor
+                tuple_regexp_replace (ImageFilesTmp, ['\\\\', 'replace_all'], '/', ImageFilesTmp)
+                if (NetworkDrive[Index])
+                    tuple_regexp_replace (ImageFilesTmp, ['//', 'replace_all'], '/', ImageFilesTmp)
+                    ImageFilesTmp := '/' + ImageFilesTmp
+                else
+                    tuple_regexp_replace (ImageFilesTmp, ['//', 'replace_all'], '/', ImageFilesTmp)
+                endif
+                break
+            endif
+        endfor
+        * Concatenate the output image paths.
+        ImageFiles := [ImageFiles,ImageFilesTmp]
+    endfor
+    return ()
+endproc

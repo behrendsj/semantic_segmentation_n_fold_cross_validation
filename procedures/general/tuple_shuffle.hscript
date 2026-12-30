@@ -1,0 +1,28 @@
+public proc tuple_shuffle (tuple Tuple, out tuple Shuffled)
+    '''
+    @short Sort the elements of a tuple randomly.
+    @description <proc:tuple_shuffle> sorts the elements of the input Tuple randomly, and returns the result in Shuffled. You can mix strings and numbers in Tuple. An empty input tuple results in an empty output tuple.
+    
+    
+    **Alternatives**: tuple_sort
+    @example Tuple := [0:10]
+    tuple_shuffle (Tuple, Shuffled)
+    '''
+
+    * This procedure sorts the input tuple randomly.
+    * 
+    if (|Tuple| > 0)
+        * Create a tuple of random numbers,
+        * sort this tuple, and return the indices
+        * of this sorted tuple.
+        ShuffleIndices := sort_index(rand(|Tuple|))
+        * Assign the elements of Tuple
+        * to these random positions.
+        Shuffled := Tuple[ShuffleIndices]
+    else
+        * If the input tuple is empty,
+        * an empty tuple should be returned.
+        Shuffled := []
+    endif
+    return ()
+endproc

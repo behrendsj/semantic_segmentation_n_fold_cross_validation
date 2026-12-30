@@ -1,0 +1,30 @@
+public proc get_image_dir (out tuple ImageDir)
+    '''
+    @short Returns the paths of all HALCON image directories.
+    @description This procedure returns the directories that will be searched by HALCON when reading image files (e.g. with <op:read_image> or <op:read_sequence>) as a tuple. This may include but is not limited to the contents of the HALCONIMAGES environment variable and the local directory.
+    @parameters
+        @parameter ImageDir
+            @description Image directory.
+            @sem_type string
+            @default_type string
+            @type_list string
+            @mixed_type false
+            @multivalue optional
+    '''
+
+    * This procedure returns the directories that will be
+    * searched by HALCON when reading image files (e.g. with
+    * read_image or read_sequence) as a tuple.
+    get_system ('image_dir', ImageDir)
+    * Retrieve the Operating System.
+    get_system ('operating_system', OperatingSystem)
+    IsWindows := OperatingSystem{0:2} == 'Win'
+    if (IsWindows)
+        Separator := ';'
+    else
+        Separator := ':'
+    endif
+    * Split the string returned by get_system into a tuple.
+    tuple_split (ImageDir, Separator, ImageDir)
+    return ()
+endproc

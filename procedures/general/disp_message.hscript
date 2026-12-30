@@ -1,0 +1,209 @@
+public proc disp_message (tuple WindowHandle, tuple String, tuple CoordSystem, tuple Row, tuple Column, tuple Color, tuple Box)
+    '''
+    @short Write one or multiple text messages.
+    @description This procedure displays text in a graphics window WindowHandle at the specified positions (Row,Column).
+    
+    If only a single position is defined, one text line is displayed for each element of String. Also, '\n' will be interpreted as a newline character, i.e., a line break is performed.
+    
+    If multiple positions are defined, only a single string or one string for each position is allowed in String. In this case, line breaks have to be forced with '\n'.
+    See also the inline documentation.
+    
+    The position of the text may be specified in window coordinates (CoordSystem = *'window'*) or in image coordinates (CoordSystem = *'image'*), which is useful when using zoomed images.
+    
+    In addition to supplying (Row, Column) coordinates, it is also possible to pass predefined values to Row and Column to display the text at a fixed position in the window (only if CoordSystem = *'window'*).
+    
+    The parameter Color also accepts tuples of values. In that case, the specified colors are used cyclically for every new text position or for every new textline if a single position is used. If set to *[]* or *''* the currently set color is used.
+    
+    Box: A tuple controlling a possible box surrounding the text. Its entries:
+       - Box[0]: Controls the box and its color. Possible values:
+          - *'true'* (default): An orange box is displayed.
+          - *'false'*: No box is displayed.
+          - color string: A box is displayed in the given color, e.g., *'white'*, *'#FF00CC'*.
+       - Box[1] (Optional): Controls the shadow of the box. Possible values:
+          - *'true'* (default): A shadow is displayed in darker orange if Box[0] is not a color and in *'white'* otherwise.
+          - *'false'*: No shadow is displayed.
+          - color string: A shadow is displayed in the given color, e.g., *'white'*, *'#FF00CC'*.
+    
+    
+    **Predecessor**: dev_open_window, set_display_font, dev_open_window_fit_image, dev_open_window_fit_size, dev_display, disp_obj, disp_image
+    
+    **Successor**: disp_continue_message, dev_display, disp_obj
+    
+    **Alternatives**: disp_text, write_string, disp_continue_message
+    
+    **See also**: write_string, disp_continue_message
+    @example dev_open_window (0, 0, 512, 512, 'black', WindowHandle)
+    set_display_font (WindowHandle, 16, 'mono', 'true', 'false')
+    disp_message (WindowHandle, ['Hello','world!'], 'window', 12, 12, ['black','blue'], 'true')
+    disp_message (WindowHandle, ['Hello','world!'], 'window', 12, 120, 'white', ['blue','false'])
+    Angle := [0,90,180,270]
+    Row := 200 - sin(rad(Angle))*100
+    Column := 250 + cos(rad(Angle))*100
+    Color := ['green','red','red','red']
+    disp_message (WindowHandle, Angle+' deg', 'window', Row, Column, Color, 'false')
+    gen_cross_contour_xld (Cross, 200, 250, 200, 0)
+    @keywords display message
+    @parameters
+        @parameter WindowHandle
+            @description The window handle of the graphics window, where the message should be displayed.
+            @sem_type window
+            @default_type integer
+            @type_list integer
+            @mixed_type false
+            @multivalue false
+        @parameter String
+            @description A tuple of strings containing the text message to be displayed. Each value of the tuple will be displayed in a single line.
+            @sem_type string
+            @default_type string
+            @type_list [integer, real, string]
+            @mixed_type optional
+            @multivalue optional
+        @parameter CoordSystem
+            @description If set to 'window', the text position is given with respect to the window coordinate system. If set to 'image', image coordinates are used (This may be useful in zoomed images).
+            @sem_type attribute.value
+            @default_type string
+            @type_list string
+            @mixed_type false
+            @multivalue false
+            @default_value 'window'
+            @value_list ['window', 'image']
+        @parameter Row
+            @description The vertical text alignment or the row coordinate of the desired text position. -1 is mapped to 12.
+            @sem_type point.y
+            @default_type integer
+            @type_list [integer, real, string]
+            @multivalue optional
+            @default_value 12
+            @suggested_values [10, 12, 20, 30, 'bottom', 'center', 'top']
+        @parameter Column
+            @description The horizontal text alignment or the column coordinate of the desired text position. -1 is mapped to 12.
+            @sem_type point.x
+            @default_type integer
+            @type_list [integer, real, string]
+            @multivalue optional
+            @default_value 12
+            @suggested_values [10, 12, 20, 30, 'center', 'left', 'right']
+        @parameter Color
+            @description Defines the color of the text as string. If set to [], or '' the currently set color is used. If a tuple of strings is passed, the colors are used cyclically for each new position or textline.
+            @sem_type color
+            @default_type string
+            @type_list string
+            @mixed_type false
+            @multivalue optional
+            @default_value 'black'
+            @suggested_values ['', 'black', 'blue', 'yellow', 'red', 'green', 'cyan', 'magenta', 'forest green', 'lime green', 'coral', 'slate blue']
+        @parameter Box
+            @description If set to 'true', the text is written within an orange box.
+            If set to' false', no box is displayed.
+            If set to a color string (e.g. 'white', '#FF00CC', etc.), the text is written in a box of that color. Optionally, a second value controls the appearance of a box shadow.
+            @sem_type attribute.value
+            @default_type string
+            @type_list string
+            @multivalue optional
+            @default_value 'true'
+            @value_list ['true', 'false', 'white', 'red', 'forest green', 'black', 'blue']
+    '''
+
+    * This procedure displays text in a graphics window.
+    * 
+    * Input parameters:
+    * WindowHandle: The WindowHandle of the graphics window, where
+    *    the message should be displayed.
+    * String: A tuple of strings containing the text messages to be displayed.
+    * CoordSystem: If set to 'window', the text position is given
+    *    with respect to the window coordinate system.
+    *    If set to 'image', image coordinates are used.
+    *    (This may be useful in zoomed images.)
+    * Row: The row coordinate of the desired text position.
+    *    You can pass a single value or a tuple of values.
+    *    See the explanation below.
+    *    Default: 12.
+    * Column: The column coordinate of the desired text position.
+    *    You can pass a single value or a tuple of values.
+    *    See the explanation below.
+    *    Default: 12.
+    * Color: defines the color of the text as string.
+    *    If set to [] or '' the currently set color is used.
+    *    If a tuple of strings is passed, the colors are used cyclically
+    *    for every text position defined by Row and Column,
+    *    or every new text line in case of |Row| == |Column| == 1.
+    * Box: A tuple controlling a possible box surrounding the text.
+    *    Its entries:
+    *    - Box[0]: Controls the box and its color. Possible values:
+    *      -- 'true' (Default): An orange box is displayed.
+    *      -- 'false': No box is displayed.
+    *      -- color string: A box is displayed in the given color, e.g., 'white', '#FF00CC'.
+    *    - Box[1] (Optional): Controls the shadow of the box. Possible values:
+    *      -- 'true' (Default): A shadow is displayed in
+    *                darker orange if Box[0] is not a color and in 'white' otherwise.
+    *      -- 'false': No shadow is displayed.
+    *      -- color string: A shadow is displayed in the given color, e.g., 'white', '#FF00CC'.
+    * 
+    * It is possible to display multiple text strings in a single call.
+    * In this case, some restrictions apply on the
+    * parameters String, Row, and Column:
+    * They can only have either 1 entry or n entries.
+    * Behavior in the different cases:
+    *    - Multiple text positions are specified, i.e.,
+    *        - |Row| == n, |Column| == n
+    *        - |Row| == n, |Column| == 1
+    *        - |Row| == 1, |Column| == n
+    *      In this case we distinguish:
+    *        - |String| == n: Each element of String is displayed
+    *                         at the corresponding position.
+    *        - |String| == 1: String is displayed n times
+    *                         at the corresponding positions.
+    *    - Exactly one text position is specified,
+    *       i.e., |Row| == |Column| == 1:
+    *       Each element of String is display in a new textline.
+    * 
+    * 
+    * Convert the parameters for disp_text.
+    if (Row == [] or Column == [])
+        return ()
+    endif
+    if (Row == -1)
+        Row := 12
+    endif
+    if (Column == -1)
+        Column := 12
+    endif
+    * 
+    * Convert the parameter Box to generic parameters.
+    GenParamName := []
+    GenParamValue := []
+    if (|Box| > 0)
+        if (Box[0] == 'false')
+            * Display no box
+            GenParamName := [GenParamName,'box']
+            GenParamValue := [GenParamValue,'false']
+        elseif (Box[0] != 'true')
+            * Set a color other than the default.
+            GenParamName := [GenParamName,'box_color']
+            GenParamValue := [GenParamValue,Box[0]]
+        endif
+    endif
+    if (|Box| > 1)
+        if (Box[1] == 'false')
+            * Display no shadow.
+            GenParamName := [GenParamName,'shadow']
+            GenParamValue := [GenParamValue,'false']
+        elseif (Box[1] != 'true')
+            * Set a shadow color other than the default.
+            GenParamName := [GenParamName,'shadow_color']
+            GenParamValue := [GenParamValue,Box[1]]
+        endif
+    endif
+    * Restore default CoordSystem behavior.
+    if (CoordSystem != 'window')
+        CoordSystem := 'image'
+    endif
+    * 
+    if (Color == '')
+        * disp_text does not accept an empty string for Color.
+        Color := []
+    endif
+    * 
+    disp_text (WindowHandle, String, CoordSystem, Row, Column, Color, GenParamName, GenParamValue)
+    return ()
+endproc

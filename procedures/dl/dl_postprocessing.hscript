@@ -1,0 +1,437 @@
+from '../general/visualize_object_model_3d' import *
+
+public proc check_dl_3d_gripping_points_and_poses_params (tuple DLGrippingPointParams)
+    '''
+    @short Initialize and check parameter for the generation of 3D gripping points and poses.
+    @description Initialization and check of parameters used for the generation of 3D gripping points and poses with the procedure <proc:gen_dl_3d_gripping_points_and_poses>. Possible values for DLGrippingPointParams are described there.
+    @parameters
+        @parameter DLGrippingPointParams
+            @description Parameters for the generation of 3D gripping points.
+            @sem_type dict
+            @default_type integer
+            @type_list integer
+            @mixed_type false
+            @multivalue false
+            @default_value 'dict{}'
+    '''
+
+    get_dict_param (DLGrippingPointParams, 'key_exists', 'min_area_size', HasMinAreaSize)
+    if (HasMinAreaSize)
+        if (DLGrippingPointParams.min_area_size <= 0)
+            throw ('DLGrippingPointParams.min_area_size has to be at least 1.')
+        endif
+    else
+        DLGrippingPointParams.min_area_size := 1
+    endif
+    * 
+    get_dict_param (DLGrippingPointParams, 'key_exists', 'sorting_direction', HasSortingDir)
+    if (HasSortingDir)
+        if (|DLGrippingPointParams.sorting_direction| != 3)
+            throw ('DLGrippingPointParams.sorting_direction has to be a 3D-vector.')
+        endif
+        SortingDirectionRaw := DLGrippingPointParams.sorting_direction
+        LenSortingDirectionRaw := sqrt(sum(SortingDirectionRaw * SortingDirectionRaw))
+        if (LenSortingDirectionRaw < 1.0e-06)
+            throw ('DLGrippingPointParams.sorting_direction must not be the zero-vector.')
+        endif
+        DLGrippingPointParams.sorting_direction := SortingDirectionRaw / LenSortingDirectionRaw
+    else
+        DLGrippingPointParams.sorting_direction := [0.0, 0.0, 0.1]
+    endif
+    return ()
+endproc
+
+
+private proc convert_dl_3d_gripping_point_to_pose (tuple X, tuple Y, tuple Z, tuple NX, tuple NY, tuple NZ, out tuple Pose)
+    '''
+    @short Compute a pose from a 3D point and orientation.
+    @description This procedure computes a Pose from a 3D point (X, Y, Z) and an orientation (NX, NY, NZ).
+    @parameters
+        @parameter X
+            @description X-coordinate.
+            @sem_type point3d.x
+        @parameter Y
+            @description Y-coordinate.
+            @sem_type point3d.y
+        @parameter Z
+            @description Z-coordinate.
+            @sem_type point3d.z
+        @parameter NX
+            @description X-component of normal.
+            @sem_type real
+        @parameter NY
+            @description Y-component of normal.
+            @sem_type real
+        @parameter NZ
+            @description Z-component of normal.
+            @sem_type real
+        @parameter Pose
+            @description Resulting Pose.
+            @sem_type pose
+    '''
+
+    * Check for invalid points.
+    if ((X == 0.0 and Y == 0.0 and Z == 0.0) or (NX == 0.0 and NY == 0.0 and NZ == 0.0))
+        Pose := []
+        return ()
+    endif
+    * 
+    * Get rotation.
+    Normal := [NX,NY,NZ]
+    tuple_fabs (Normal, Abs)
+    tuple_sort_index (Abs, Indices)
+    ToolInCamY[Indices[0]] := 0.0
+    ToolInCamY[Indices[1]] := -Normal[Indices[2]]
+    ToolInCamY[Indices[2]] := Normal[Indices[1]]
+    ToolInCamY := ToolInCamY / sqrt(sum(ToolInCamY * ToolInCamY))
+    tuple_vector_cross_product (ToolInCamY, Normal, ToolInCamX)
+    ToolInCamHRot := [ToolInCamX[0],ToolInCamY[0],Normal[0],0.0,ToolInCamX[1],ToolInCamY[1],Normal[1],0.0,ToolInCamX[2],ToolInCamY[2],Normal[2],0.0]
+    hom_mat3d_to_pose (ToolInCamHRot, ToolInCamPoseRot)
+    ToolInCamPoseRot[5] := 0.0
+    pose_to_hom_mat3d (ToolInCamPoseRot, HomMat3D)
+    * 
+    * Get translation.
+    affine_trans_point_3d (HomMat3D, 0, 0, 0, Qx, Qy, Qz)
+    Pose := ToolInCamPoseRot
+    Pose[0] := X - Qx
+    Pose[1] := Y - Qy
+    Pose[2] := Z - Qz
+    return ()
+endproc
+
+
+public proc convert_ocr_detection_result_to_object_detection (tuple OcrResults, out tuple DetectionResults)
+    '''
+    @short This procedure converts Deep OCR Detection results to an Object Detection results.
+    @description Convert Deep OCR Detection results to Object Detection results.
+    Used are the results found in the `'words'` dictionary.
+    @parameters
+        @parameter OcrResults
+            @description OcrResults contains the output of an 'apply_dl_model' call on a Deep OCR Detection model.
+            @sem_type dict
+            @default_type integer
+            @type_list integer
+            @mixed_type false
+            @multivalue optional
+        @parameter DetectionResults
+            @description DetectionResults contains the converted data.
+            @sem_type dict
+            @default_type integer
+            @type_list integer
+            @mixed_type false
+            @multivalue optional
+    '''
+
+    * 
+    * Convert Deep OCR Detection results
+    * to Object Detection results.
+    * 
+    * Create DetectionResults Dict
+    tuple_gen_const (|OcrResults|, HNULL, DetectionResults)
+    for Index := 0 to |OcrResults| - 1 by 1
+        OcrResult := OcrResults[Index]
+        * Check if input is valid
+        get_dict_param (OcrResult, 'key_exists', 'words', RequiredKeysExist)
+        if (sum(RequiredKeysExist) != |RequiredKeysExist|)
+            throw ('The item at Index ' + Index + ' is not a valid Deep OCR Detection Result')
+        endif
+        get_dict_param (OcrResult.['words'], 'key_exists', ['row', 'col', 'phi', 'length1', 'length2'], RequiredKeysExist)
+        if (sum(RequiredKeysExist) != |RequiredKeysExist|)
+            throw ('The item at Index ' + Index + ' is not a valid Deep OCR Detection Result')
+        endif
+        * Convert ocr detection result to object detection
+        DetectionResult := dict{}
+        DetectionResult.bbox_row := OcrResult.words.row
+        DetectionResult.bbox_col := OcrResult.words.col
+        DetectionResult.bbox_phi := OcrResult.words.phi
+        DetectionResult.bbox_length1 := OcrResult.words.length1
+        DetectionResult.bbox_length2 := OcrResult.words.length2
+        DetectionResult.bbox_confidence := gen_tuple_const(|DetectionResult.bbox_row|,1.0)
+        DetectionResult.bbox_class_id := gen_tuple_const(|DetectionResult.bbox_row|,0)
+        DetectionResults[Index] := DetectionResult
+    endfor
+
+
+    return ()
+endproc
+
+
+public proc estimate_dl_3d_sorting_direction (object X, object Y, object Z, out tuple Direction)
+    '''
+    @short Propose a direction roughly orthogonal to the surface.
+    @description This procedure proposes a sorting direction (Direction) that is roughly orthogonal to the 3D scene passed in the XYZ-images X, Y, and Z. This direction can for example be used as `'sorting_direction'` in <proc:gen_dl_3d_gripping_points_and_poses>. Results are best for planar surfaces like an empty table or bin bottom.
+    @parameters
+        @parameter X
+            @description Image with the X-Coordinates and the ROI of the 3D points.
+            @sem_type image
+            @type_list real
+            @multi_channel false
+        @parameter Y
+            @description Image with the Y-Coordinates of the 3D points.
+            @sem_type image
+            @type_list real
+            @multi_channel false
+        @parameter Z
+            @description Image with the Z-Coordinates of the 3D points.
+            @sem_type image
+            @type_list real
+            @multi_channel false
+        @parameter Direction
+            @description Direction roughly orthogonal to the surface.
+            @sem_type real
+            @default_type real
+            @type_list [integer, real]
+            @multivalue true
+    '''
+
+    * Proposes a direction roughly orthogonal to the surface
+    * described by X, Y, Z. Results are best for planar
+    * surfaces like an empty table or bin bottom.
+    * 
+    xyz_to_object_model_3d (X, Y, Z, ObjectModel3D)
+    edges_object_model_3d (ObjectModel3D, 0.1, '_debug', 'true', ObjectModel3DEdges)
+    get_object_model_3d_params (ObjectModel3DEdges, '&viewpose', Pose)
+    pose_to_hom_mat3d ([0, 0, 0,Pose[[3, 4, 5]],0], HomMat3D)
+    Direction := [HomMat3D[2],HomMat3D[6],HomMat3D[10]]
+    return ()
+endproc
+
+
+private proc gen_dl_3d_gripping_point_image_coord (object GrippingMap, out object Regions, tuple MinAreaSize, out tuple Rows, out tuple Columns)
+    '''
+    @short Generate gripping points for connected regions of high gripping confidence.
+    @description This procedure extracts connected Regions with minimal size MinAreaSize from GrippingMap and generates a single gripping point near the center of each of those regions. Gripping points (Rows, Columns) will be inside the domain of GrippingMap.
+    @parameters
+        @parameter GrippingMap
+            @description Image, the regions are extracted from.
+            @sem_type image
+            @type_list real
+        @parameter Regions
+            @description Resulting regions.
+            @sem_type region
+        @parameter MinAreaSize
+            @description Minimal area (in pixels) of a region to be considered.
+            @sem_type number
+            @type_list [integer, real]
+            @multivalue false
+            @default_value 1
+            @min_value 1.000000
+        @parameter Rows
+            @description Row coordinate of gripping point.
+            @sem_type number
+            @default_type integer
+            @type_list integer
+        @parameter Columns
+            @description Column coordinate of gripping point.
+            @sem_type number
+            @default_type integer
+            @type_list integer
+    '''
+
+    * 
+    * This procedure extracts connected regions from the gripping
+    * map and generates a single gripping point near the center
+    * of each of those regions.
+    * 
+    GapClosingRadius := 3.5
+    NumDilationRuns := 5
+    * 
+    * Compute regions (connected components).
+    threshold (GrippingMap, TmpRegions, 0.5, 1)
+    * 
+    * Close small gaps inside regions to get a nicer skeleton.
+    closing_circle (TmpRegions, FilteredRegions, GapClosingRadius)
+    * 
+    connection (FilteredRegions, ConnectedRegions)
+    * 
+    * Filter for regions smaller than RegionThreshold.
+    select_shape (ConnectedRegions, SelectedRegions, 'area', 'and', MinAreaSize, 'max')
+    count_obj (SelectedRegions, NumRegions)
+    if (NumRegions < 1)
+        gen_empty_obj (Regions)
+        Rows := []
+        Columns := []
+        return ()
+    endif
+    * 
+    * Determine gripping point based on skeleton per region.
+    skeleton (SelectedRegions, Skeletons)
+    tuple_gen_const (NumRegions, 0, Rows)
+    tuple_gen_const (NumRegions, 0, Columns)
+    gen_empty_obj (Regions)
+    for RegionIdx := 1 to NumRegions by 1
+        select_obj (SelectedRegions, OrigRegion, RegionIdx)
+        intersection (OrigRegion, TmpRegions, OrigRegion)
+        select_obj (Skeletons, Skeleton, RegionIdx)
+        * 
+        * Reduce skeleton and region produced by contours by original
+        * region (if skeleton used pixels added by closing circle).
+        intersection (Skeleton, OrigRegion, SkeletonIntersection)
+        * 
+        * Check if skeleton lies outside valid region
+        area_center (SkeletonIntersection, Area, Row1, Column1)
+        if (Area == 0)
+            * Skeleton outside valid region -> use simple median row pixel and
+            * fixing this row, the median column pixel. This case should be
+            * extremely rare.
+            region_features (OrigRegion, 'outer_radius', Radius)
+            for RadiusIndex := 0 to NumDilationRuns - 1 by 1
+                Dilation := max2(Radius / NumDilationRuns,1.5)
+                dilation_circle (Skeleton, Skeleton, Dilation)
+                intersection (Skeleton, OrigRegion, SkeletonIntersection)
+                area_center (SkeletonIntersection, Area, Row1, Column1)
+                if (Area > 0)
+                    break
+                endif
+            endfor
+            get_region_points (SkeletonIntersection, Rows1, Columns1)
+            tuple_median (Rows1, RowOut)
+            tuple_find (Rows1, RowOut, Indices)
+            tuple_select (Columns1, Indices, SelectedColumns)
+            tuple_median (SelectedColumns, ColumnOut)
+        else
+            * Skeleton inside valid region -> use skeleton
+            gen_contours_skeleton_xld (SkeletonIntersection, Contours, 1, 'filter')
+            gen_region_contour_xld (Contours, ContourRegions, 'margin')
+            intersection (ContourRegions, SkeletonIntersection, ContourRegions)
+            * 
+            * From every contour select middle point as candidate.
+            count_obj (Contours, NumContours)
+            tuple_gen_const (NumContours, 0, CandidateRows)
+            tuple_gen_const (NumContours, 0, CandidateCols)
+            for ContourIdx := 1 to NumContours by 1
+                select_obj (Contours, ContourSelected, ContourIdx)
+                select_obj (ContourRegions, RegionSelected, ContourIdx)
+                * 
+                * Select point in RegionSelected closest to middle
+                * of the contour.
+                get_contour_xld (ContourSelected, Row, Column)
+                gen_region_runs (CenterRegion, Row[|Row| / 2], Column[|Column| / 2], Column[|Column| / 2])
+                * 
+                * Make sure the selected point is always inside
+                * the region.
+                distance_rr_min (RegionSelected, CenterRegion, MinDistance, RowCandidate, ColumnCandidate, RowUnused, ColumnUnused)
+                * 
+                CandidateRows[ContourIdx - 1] := RowCandidate
+                CandidateCols[ContourIdx - 1] := ColumnCandidate
+            endfor
+            * 
+            * Find candidate with minimum maximum distance to any
+            * point in SkeletonIntersection.
+            distance_pr (SkeletonIntersection, CandidateRows, CandidateCols, MinDist, MaxDist)
+            tuple_sort_index (MaxDist, Indices1)
+            RowOut := CandidateRows[Indices1[0]]
+            ColumnOut := CandidateCols[Indices1[0]]
+        endif
+        * 
+        * Collect output.
+        Rows[RegionIdx - 1] := RowOut
+        Columns[RegionIdx - 1] := ColumnOut
+        concat_obj (Regions, OrigRegion, Regions)
+    endfor
+    return ()
+endproc
+
+
+public proc gen_dl_3d_gripping_points_and_poses (tuple DLSampleBatch, tuple DLGrippingPointParams, tuple DLResultBatch)
+    '''
+    @short Extract gripping points based on a 3D gripping point detection model output.
+    @description This procedure extracts gripping points from the `'gripping_map'` image of the items in DLResultBatch. Gripping points are guaranteed to lie inside the domain of this image. For every connected component of grippable pixels that is at least of size DLGrippingPointParams.`'min_area_size'` pixels one gripping point is generated.
+    
+    The dictionary DLGrippingPointParams can define the following settings:
+    - `'min_area_size'`: Minimum size of connected regions to be considered for gripping point extraction. Regions smaller than this size will be discarded.<br/> Default: 1.
+    - `'sorting_direction'`: 3D direction along which extracted gripping points are sorted, for example the viewing direction of the camera, or orthogonal to table or bottom of bin (compare <proc:estimate_dl_3d_sorting_direction>). If an item in DLSampleBatch does not contain the keys `'x'`, `'y'` and `'z'`, this setting will have no effect. <br/> Default: [0, 0, 1].
+    
+    
+    The procedure extends the items of input DLResultBatch by a key `'gripping_points'`. This key contains a tuple of gripping points, each being a dictionary with the following keys:
+    - `'row'`: Row of pixel coordinate of the gripping point.
+    - `'column'`: Column of pixel coordinate of the gripping point.
+    - `'region'`: A connected region of potential gripping points. The selected gripping point lies inside this region.
+    - `'pose'`: 3D pose of the selected gripping point. If an item in DLSampleBatch does not contain the keys `'x'`, `'y'` and `'z'`, `'pose'` will not be given. These poses are always aligned with the coordinate-system of the `'x'`, `'y'` and `'z'` images, i.e. the `'x'` and `'y'` axes of the pose point in the same direction as in the scene as there is no `'z'` rotation applied.
+    
+    If no gripping point is found, the `'gripping_points'` key of the items of DLResultBatch is an empty tuple.
+    @parameters
+        @parameter DLSampleBatch
+            @description DLSampleBatch created by preprocess_dl_samples.
+            @sem_type dict
+            @type_list integer
+            @mixed_type false
+            @multivalue optional
+        @parameter DLGrippingPointParams
+            @description Dictionary with the generic parameters.
+            @sem_type dict
+            @type_list integer
+            @mixed_type false
+            @multivalue false
+            @default_value []
+        @parameter DLResultBatch
+            @description DLResultBatch created by apply_dl_model with a model of type '3d_gripping_point_detection'.
+            @sem_type dict
+            @type_list integer
+            @mixed_type false
+            @multivalue optional
+    '''
+
+    * Extracts gripping points from connected regions in the
+    * 'gripping_map' image of the items in DLResultBatch.
+    * Stores gripping points in a dict containing
+    * row, column, region and pose.
+    * 
+    if (|DLGrippingPointParams| == 0)
+        DLGrippingPointParams := dict{}
+    endif
+    * 
+    check_dl_3d_gripping_points_and_poses_params (DLGrippingPointParams)
+    * 
+    MinAreaSize := DLGrippingPointParams.min_area_size
+    SortingDirection := DLGrippingPointParams.sorting_direction
+    * 
+    * Preprocess the sample entries.
+    for SampleIndex := 0 to |DLSampleBatch| - 1 by 1
+        DLSample := DLSampleBatch[SampleIndex]
+        DLResult := DLResultBatch[SampleIndex]
+        * 
+        gen_dl_3d_gripping_point_image_coord (DLResult.gripping_map, Regions, MinAreaSize, Rows, Columns)
+        if (|Rows| < 1)
+            DLResult.gripping_points := []
+            continue
+        endif
+        * 
+        * Convert to output.
+        get_dict_param (DLSample, 'key_exists', ['x', 'y', 'z'], HasXYZ)
+        tuple_min (HasXYZ, HasXYZ)
+        if (HasXYZ)
+            get_grayval (DLSample.x, Rows, Columns, X)
+            get_grayval (DLSample.y, Rows, Columns, Y)
+            get_grayval (DLSample.z, Rows, Columns, Z)
+            get_grayval (DLSample.normals, Rows, Columns, NormalsXYZ)
+            NX := NormalsXYZ[[0:3:|NormalsXYZ| - 1]]
+            NY := NormalsXYZ[[1:3:|NormalsXYZ| - 1]]
+            NZ := NormalsXYZ[[2:3:|NormalsXYZ| - 1]]
+        endif
+        * 
+        tuple_gen_const (|Rows|, HNULL, DLResultUnsorted)
+        for Index := 0 to |Rows| - 1 by 1
+            GrippingPoint := dict{}
+            DLResultUnsorted[Index] := GrippingPoint
+            GrippingPoint.row := Rows[Index]
+            GrippingPoint.column := Columns[Index]
+            select_obj (Regions, GrippingPoint.region, Index + 1)
+            if (HasXYZ)
+                convert_dl_3d_gripping_point_to_pose (X[Index], Y[Index], Z[Index], NX[Index], NY[Index], NZ[Index], GrippingPoint.pose)
+            endif
+            DLResultUnsorted[Index] := GrippingPoint
+        endfor
+        * 
+        * Sort by ascending depth (closer objects first).
+        if (HasXYZ)
+            Depths := X * SortingDirection[0] + Y * SortingDirection[1] + Z * SortingDirection[2]
+        else
+            get_grayval (DLSample.z, Rows, Columns, Depths)
+        endif
+        tuple_sort_index (Depths, AscendingIndices)
+        tuple_gen_const (|Rows|, HNULL, DLResult.gripping_points)
+        DLResult.gripping_points := DLResultUnsorted[AscendingIndices]
+    endfor
+    return ()
+endproc

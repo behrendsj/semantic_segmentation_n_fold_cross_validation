@@ -1,0 +1,122 @@
+public proc dev_resize_window_fit_image (object Image, tuple Row, tuple Column, tuple WidthLimit, tuple HeightLimit)
+    '''
+    @short Change the size of a graphics window with a given maximum and minimum extent such that it preserves the aspect ratio of the given image
+    @description This procedure resizes the current graphics window with a given minimum and maximum extent such that it preserves the aspect ratio of the given image.
+    
+    The position of the new graphics window is given by the parameters Row and Column, which define the position of the upper left corner of the graphics window.
+    
+    The size of the new graphics window is determined such that the limits given in WidthLimit and HeightLimit are fulfilled and that the aspect ratio of the given image is preserved. To restrict only the maximum size of the new graphics window, only one value must be passed in WidthLimit and HeightLimit, respectively. To restrict both the minimum and the maximum size, WidthLimit and HeightLimit must contain a tuple with two elements, each. The first element defines the minimum size and the second element defines the maximum size of the new graphics window.
+    
+    If it is not possible to set the window size such that all limits (minimum and maximum width and height as well as the aspect ratio of the given image) are fulfilled, the limit for the minimum window size is neglected.
+    
+    If WidthLimit is empty or negative, the following default value is used: *[500,800]*.\
+    If HeightLimit is empty or negative, the following default value is used: *[400,600]*.
+    
+    
+    **Predecessor**: dev_open_window
+    
+    **Successor**: dev_display
+    
+    **Alternatives**: dev_resize_window_fit_size, dev_set_window_extents
+    
+    **See also**: dev_open_window_fit_image, dev_open_window_fit_size
+    @example dev_open_window (0, 0, 200, 200, 'black', WindowHandle)
+    *
+    read_image (Image, 'mreut')
+    *
+    dev_resize_window_fit_image (Image, 0, 0, -1, -1)
+    @keywords set size of graphics window
+    @parameters
+        @parameter Image
+            @description Image to the size of which the window is adapted.
+            @sem_type image
+            @type_list [byte, int1, int2, uint2, int4, int8, real, cyclic, direction, complex, vector_field]
+            @multivalue false
+            @multi_channel optional
+        @parameter Row
+            @description Row coordinate of the upper left corner of the new window.
+            @sem_type integer
+            @default_type integer
+            @type_list integer
+            @multivalue false
+            @default_value 0
+            @suggested_values [0, 10, 50, 100, 150, 200, 500]
+        @parameter Column
+            @description Column coordinate of the upper left corner of the window.
+            @sem_type integer
+            @default_type integer
+            @type_list integer
+            @multivalue false
+            @default_value 0
+            @suggested_values [0, 10, 50, 100, 150, 200, 500]
+        @parameter WidthLimit
+            @description Limit for the window width.
+            @sem_type integer
+            @default_type integer
+            @type_list integer
+            @mixed_type false
+            @multivalue optional
+            @default_value '-1'
+            @suggested_values [300, 400, 500, 600, 800, 1000, '[300,600]', '[500,800]']
+        @parameter HeightLimit
+            @description Limit for the window height.
+            @sem_type integer
+            @default_type integer
+            @type_list integer
+            @mixed_type false
+            @multivalue optional
+            @default_value '-1'
+            @suggested_values [300, 400, 500, 600, 800, 1000, '[400,600]', '[500,800]']
+    '''
+
+    * This procedure adjusts the size of the current window
+    * such that it fits into the limits specified by WidthLimit
+    * and HeightLimit, but also maintains the correct image aspect ratio.
+    * 
+    * If it is impossible to match the minimum and maximum extent requirements
+    * at the same time (f.e. if the image is very long but narrow),
+    * the maximum value gets a higher priority,
+    * 
+    * Parse input tuple WidthLimit
+    if (|WidthLimit| == 0 or WidthLimit < 0)
+        MinWidth := 500
+        MaxWidth := 800
+    elseif (|WidthLimit| == 1)
+        MinWidth := 0
+        MaxWidth := WidthLimit
+    else
+        MinWidth := WidthLimit[0]
+        MaxWidth := WidthLimit[1]
+    endif
+    * Parse input tuple HeightLimit
+    if (|HeightLimit| == 0 or HeightLimit < 0)
+        MinHeight := 400
+        MaxHeight := 600
+    elseif (|HeightLimit| == 1)
+        MinHeight := 0
+        MaxHeight := HeightLimit
+    else
+        MinHeight := HeightLimit[0]
+        MaxHeight := HeightLimit[1]
+    endif
+    * 
+    * Test, if window size has to be changed.
+    ResizeFactor := 1
+    get_image_pointer1 (Image, Pointer, Type, ImageWidth, ImageHeight)
+    * First, expand window to the minimum extents (if necessary).
+    if (MinWidth > ImageWidth or MinHeight > ImageHeight)
+        ResizeFactor := max([real(MinWidth) / ImageWidth,real(MinHeight) / ImageHeight])
+    endif
+    TempWidth := ImageWidth * ResizeFactor
+    TempHeight := ImageHeight * ResizeFactor
+    * Then, shrink window to maximum extents (if necessary).
+    if (MaxWidth < TempWidth or MaxHeight < TempHeight)
+        ResizeFactor := ResizeFactor * min([real(MaxWidth) / TempWidth,real(MaxHeight) / TempHeight])
+    endif
+    WindowWidth := ImageWidth * ResizeFactor
+    WindowHeight := ImageHeight * ResizeFactor
+    * Resize window
+    dev_set_window_extents (Row, Column, WindowWidth, WindowHeight)
+    dev_set_part (0, 0, ImageHeight - 1, ImageWidth - 1)
+    return ()
+endproc

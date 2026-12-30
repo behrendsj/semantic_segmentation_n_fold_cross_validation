@@ -1,0 +1,15 @@
+public proc remove_dir_recursively (tuple DirName)
+    * Recursively delete all subdirectories.
+    list_files (DirName, 'directories', Dirs)
+    for I := 0 to |Dirs| - 1 by 1
+        remove_dir_recursively (Dirs[I])
+    endfor
+    * Delete all files.
+    list_files (DirName, 'files', Files)
+    for I := 0 to |Files| - 1 by 1
+        delete_file (Files[I])
+    endfor
+    * Remove empty directory.
+    remove_dir (DirName)
+    return ()
+endproc

@@ -1,0 +1,78 @@
+public proc estimate_progress (tuple SecondsStart, tuple ProgressMin, tuple ProgressCurrent, tuple ProgressMax, out tuple SecondsElapsed, out tuple SecondsRemaining, out tuple ProgressPercent, out tuple ProgressPerSecond)
+    '''
+    @short Estimate the remaining time for a task given the current progress.
+    @description This procedure estimates the remaining time for a task given the current progress.
+    
+    The progress of a task is given by the minimum, the maximum, and the current progress value. In practice, progress values are usually the range of a loop and the current position within the loop.
+    In order to estimate the remaining time, the procedure requires the start time of the task to be passed in the SecondsStart parameter. The start time must be the output of a call to the <op:count_seconds> operator.
+    
+    
+    **Predecessor**: count_seconds
+    @parameters
+        @parameter SecondsStart
+            @description Start time returned by 'count_seconds'.
+            @sem_type real
+            @default_type real
+            @type_list real
+        @parameter ProgressMin
+            @description Minimum progress value.
+            @sem_type number
+            @default_type integer
+            @type_list [integer, real]
+            @default_value 0
+        @parameter ProgressCurrent
+            @description Current progress value.
+            @sem_type number
+            @default_type integer
+            @type_list [integer, real]
+            @default_value 50
+        @parameter ProgressMax
+            @description Maximum progress value.
+            @sem_type number
+            @default_type integer
+            @type_list [integer, real]
+            @default_value 100
+        @parameter SecondsElapsed
+            @description Elapsed time in seconds.
+            @sem_type real
+            @default_type real
+            @type_list real
+        @parameter SecondsRemaining
+            @description Estimated remaining time in seconds.
+            @sem_type real
+            @default_type real
+            @type_list real
+        @parameter ProgressPercent
+            @description Progress in percent.
+            @sem_type real
+            @default_type real
+            @type_list real
+        @parameter ProgressPerSecond
+            @description Speed measured as progress per second.
+            @sem_type real
+            @default_type real
+            @type_list real
+    '''
+
+    * 
+    * This procedure estimates the remaining time in seconds,
+    * given a start time and a progress value.
+    * 
+    * Get current time.
+    count_seconds (SecondsNow)
+    * 
+    * Get elapsed time span.
+    SecondsElapsed := SecondsNow - SecondsStart
+    * 
+    * A very small additive constant to avoid division by zero.
+    Epsilon := 1e-6
+    * 
+    * Estimate remaining time based on elapsed time.
+    ProgressRemaining := ProgressMax - ProgressCurrent
+    ProgressPerSecond := real(ProgressCurrent - ProgressMin) / (real(SecondsElapsed) + Epsilon)
+    SecondsRemaining := ProgressRemaining / (ProgressPerSecond + Epsilon)
+    * 
+    * Get current progress in percent.
+    ProgressPercent := 100 * real(ProgressCurrent - ProgressMin) / (real(ProgressMax - ProgressMin) + Epsilon)
+    return ()
+endproc

@@ -1,0 +1,116 @@
+public proc parse_filename (tuple FileName, out tuple BaseName, out tuple Extension, out tuple Directory)
+    '''
+    @short Parse a filename into directory, base filename, and extension
+    @description This procedure gets a filename (with full path) as input and returns the directory path (Directory), the base filename (BaseName) and the extension (Extension) in three different strings.
+    
+    
+    **Attention**: In case of hidden files of the form '.name' (e.g. '.profile' etc.), an empty BaseName and Extension=name are returned.
+    
+    **Predecessor**: list_files, list_image_files
+    
+    **Successor**: tuple_regexp_select
+    
+    **Alternatives**: tuple_regexp_select, tuple_regexp_match, tuple_regexp_match
+    @example FullFileNames:=['C:/images/image_01.png','C:/images/image_02.png','C:/training_image.png']
+    parse_filename (FullFileName, BaseName, Extension, Directory)
+    tuple_regexp_select(BaseName,'training',TrainingImages)
+    @keywords parse file name
+    @parameters
+        @parameter FileName
+            @description The input filename
+            @sem_type string
+            @default_type string
+            @type_list string
+            @mixed_type false
+            @multivalue optional
+        @parameter BaseName
+            @description The filename without directory description and file extension
+            @sem_type string
+            @default_type string
+            @type_list string
+            @mixed_type false
+            @multivalue optional
+        @parameter Extension
+            @description The file extension
+            @sem_type string
+            @default_type string
+            @type_list string
+            @mixed_type false
+        @parameter Directory
+            @description The directory path
+            @sem_type string
+            @default_type string
+            @type_list string
+            @mixed_type false
+    '''
+
+    * This procedure gets a filename (with full path) as input
+    * and returns the directory path, the base filename and the extension
+    * in three different strings.
+    * 
+    * In the output path the path separators will be replaced
+    * by '/' in all cases.
+    * 
+    * The procedure shows the possibilities of regular expressions in HALCON.
+    * 
+    * Input parameters:
+    * FileName: The input filename
+    * 
+    * Output parameters:
+    * BaseName: The filename without directory description and file extension
+    * Extension: The file extension
+    * Directory: The directory path
+    * 
+    * Example:
+    * basename('C:/images/part_01.png',...) returns
+    * BaseName = 'part_01'
+    * Extension = 'png'
+    * Directory = 'C:\\images\\' (on Windows systems)
+    * 
+    * Explanation of the regular expressions:
+    * 
+    * '([^\\\\/]*?)(?:\\.[^.]*)?$':
+    * To start at the end, the '$' matches the end of the string,
+    * so it is best to read the expression from right to left.
+    * The part in brackets (?:
+    * That means, that this part is matched, but not captured
+    * in contrast to the first bracketed group ([^
+    * 
+    * So (?:
+    * The '?' at the end assures, that even if no extension exists,
+    * a correct match is returned.
+    * The first part in brackets ([^
+    * which means, that if a match is found, only the part in
+    * brackets is returned as a result.
+    * Because both HDevelop strings and regular expressions need a '\\'
+    * to describe a backslash, inside regular expressions within HDevelop
+    * a backslash has to be written as '\\\\'.
+    * [^
+    * [^
+    * where the '?' after the '*' switches the greediness off,
+    * that means, that the shortest possible match is returned.
+    * This option is necessary to cut off the extension
+    * but only if (?:
+    * To summarize, the regular expression matches that part of
+    * the input string, that follows after the last '/' or '\\' and
+    * cuts off the extension (if any) after the last '.'.
+    * 
+    * '\\.([^.]*)$':
+    * This matches everything after the last '.' of the input string.
+    * Because ([^.]) is a capturing group,
+    * only the part after the dot is returned.
+    * 
+    * '.*[\\\\/]':
+    * This matches the longest substring with a '/' or a '\\' at the end.
+    * 
+    tuple_regexp_match (FileName, '.*[\\\\/]', DirectoryTmp)
+    tuple_substr (FileName, strlen(DirectoryTmp), strlen(FileName) - 1, Substring)
+    tuple_regexp_match (Substring, '([^\\\\/]*?)(?:\\.[^.]*)?$', BaseName)
+    tuple_regexp_match (Substring, '\\.([^.]*)$', Extension)
+    * 
+    * 
+    * Finally all found backslashes ('\\') are converted
+    * to a slash to get consistent paths
+    tuple_regexp_replace (DirectoryTmp, ['\\\\', 'replace_all'], '/', Directory)
+    return ()
+endproc

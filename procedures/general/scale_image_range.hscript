@@ -1,0 +1,122 @@
+public proc scale_image_range (object Image, out object ImageScaled, tuple Min, tuple Max)
+    '''
+    @short Scale the gray values of an image from the interval [Min,Max] to [0,255]
+    @description Convenience procedure to scale the gray values of the input image Image from the interval [Min,Max] to the interval [*0*,*255*] (default).
+    Gray values < *0* or > *255* (after scaling) are clipped.
+    If the image shall be scaled to an interval different from [*0*,*255*], this can be achieved by passing tuples with 2 values [*From*, *To*] as Min and Max.
+    
+    Example:
+    
+          scale_image_range (Image, ImageScaled, [100,50], [200,250])
+    maps the gray values of Image from the interval [*100*,*200*] to [*50*,*250*].
+    All other gray values will be clipped.
+    
+    
+    **Alternatives**: scale_image, scale_image_max
+    
+    **See also**: scale_image, scale_image_max
+    @example read_image (Image, 'fabrik')
+    scale_image_range (Image, ImageScaled, [100,50], [200,250])
+    @keywords scale gray values
+    @parameters
+        @parameter Image
+            @description The input image to be scaled
+            @sem_type image
+            @type_list [byte, int1, int2, uint2, int4, int8, real, cyclic, direction, complex]
+            @multivalue optional
+            @multi_channel optional
+        @parameter ImageScaled
+            @description The scaled output image
+            @sem_type image
+            @type_list [byte, int1, int2, uint2, int4, int8, real, cyclic, direction, complex]
+            @multivalue optional
+            @multi_channel optional
+        @parameter Min
+            @description The minimum gray value which will be mapped to 0. If a tuple with two values is given, the first value will be mapped to the second value.
+            @sem_type number
+            @default_type integer
+            @type_list [integer, real]
+            @mixed_type optional
+            @multivalue true
+            @default_value 100
+        @parameter Max
+            @description The maximum gray value which will be mapped to 255. If a tuple with two values is given, the first value will be mapped to the second value.
+            @sem_type number
+            @default_type integer
+            @type_list [integer, real]
+            @mixed_type optional
+            @multivalue optional
+            @default_value 200
+    '''
+
+    * Convenience procedure to scale the gray values of the
+    * input image Image from the interval [Min,Max]
+    * to the interval [0,255] (default).
+    * Gray values < 0 or > 255 (after scaling) are clipped.
+    * 
+    * If the image shall be scaled to an interval different from [0,255],
+    * this can be achieved by passing tuples with 2 values [From, To]
+    * as Min and Max.
+    * Example:
+    * scale_image_range(Image:ImageScaled:[100,50],[200,250])
+    * maps the gray values of Image from the interval [100,200] to [50,250].
+    * All other gray values will be clipped.
+    * 
+    * input parameters:
+    * Image: the input image
+    * Min: the minimum gray value which will be mapped to 0
+    *      If a tuple with two values is given, the first value will
+    *      be mapped to the second value.
+    * Max: The maximum gray value which will be mapped to 255
+    *      If a tuple with two values is given, the first value will
+    *      be mapped to the second value.
+    * 
+    * Output parameter:
+    * ImageScale: the resulting scaled image.
+    * 
+    if (|Min| == 2)
+        LowerLimit := Min[1]
+        Min := Min[0]
+    else
+        LowerLimit := 0.0
+    endif
+    if (|Max| == 2)
+        UpperLimit := Max[1]
+        Max := Max[0]
+    else
+        UpperLimit := 255.0
+    endif
+    * 
+    * Calculate scaling parameters.
+    * Only scale if the scaling range is not zero.
+    if (not (abs(Max - Min) < 1.0E-6))
+        Mult := real(UpperLimit - LowerLimit) / (Max - Min)
+        Add := -Mult * Min + LowerLimit
+        * Scale image.
+        scale_image (Image, Image, Mult, Add)
+    endif
+    * 
+    * Clip gray values if necessary.
+    * This must be done for each image and channel separately.
+    gen_empty_obj (ImageScaled)
+    count_obj (Image, NumImages)
+    for ImageIndex := 1 to NumImages by 1
+        select_obj (Image, ImageSelected, ImageIndex)
+        count_channels (ImageSelected, Channels)
+        for ChannelIndex := 1 to Channels by 1
+            access_channel (ImageSelected, SelectedChannel, ChannelIndex)
+            min_max_gray (SelectedChannel, SelectedChannel, 0, MinGray, MaxGray, Range)
+            threshold (SelectedChannel, LowerRegion, min([MinGray,LowerLimit]), LowerLimit)
+            threshold (SelectedChannel, UpperRegion, UpperLimit, max([UpperLimit,MaxGray]))
+            paint_region (LowerRegion, SelectedChannel, SelectedChannel, LowerLimit, 'fill')
+            paint_region (UpperRegion, SelectedChannel, SelectedChannel, UpperLimit, 'fill')
+            if (ChannelIndex == 1)
+                copy_obj (SelectedChannel, ImageSelectedScaled, 1, 1)
+            else
+                append_channel (ImageSelectedScaled, SelectedChannel, ImageSelectedScaled)
+            endif
+        endfor
+        concat_obj (ImageScaled, ImageSelectedScaled, ImageScaled)
+    endfor
+    return ()
+endproc

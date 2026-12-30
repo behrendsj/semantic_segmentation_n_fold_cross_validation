@@ -1,0 +1,136 @@
+public proc gen_arrow_contour_xld (out object Arrow, tuple Row1, tuple Column1, tuple Row2, tuple Column2, tuple HeadLength, tuple HeadWidth)
+    '''
+    @short Create an arrow shaped XLD contour.
+    @description This procedure creates arrow shaped XLD contours, which point from the coordinates (Row1, Column1) to the coordinates (Row2, Column2). The shape of the arrow head can be specified with the parameters HeadLength and HeadWidth (in pixels).
+    
+    If starting and end point are identical, a contour consisting of a single point is returned.
+    
+    The input tuples Row1, Column1, Row2, and Column2 have to be of the same length. HeadLength and HeadWidth either have to be of the same length as Row1, Column1, Row2, and Column2 or have to be a single element. If one of the above restrictions is violated, an error will occur.
+    
+    
+    **Successor**: dev_display, disp_obj
+    
+    **Alternatives**: disp_arrow, gen_contour_polygon_xld
+    
+    **See also**: gen_contour_nurbs_xld
+    @example StartPointRows:=[100,100]
+    StartPointColumns:=[100,100]
+    EndPointRows:=[200,50]
+    EndPointColumns:=[200,150]
+    dev_set_colored (3)
+    gen_arrow_contour_xld (Arrow, StartPointRows, StartPointColumns, EndPointRows, EndPointColumns, [10,20], [20,10])
+    @keywords [create XLD contours, create XLD contour of arrow]
+    @parameters
+        @parameter Arrow
+            @description The generated xld
+            @sem_type xld_cont
+            @multivalue optional
+        @parameter Row1
+            @description The row coordinate of the starting point
+            @sem_type point.y
+            @default_type integer
+            @type_list [integer, real]
+            @mixed_type optional
+            @multivalue optional
+            @default_value 100
+        @parameter Column1
+            @description The column coordinate of the starting point
+            @sem_type point.x
+            @default_type integer
+            @type_list [integer, real]
+            @mixed_type optional
+            @multivalue optional
+            @default_value 100
+        @parameter Row2
+            @description The row coordinate of the end point
+            @sem_type point.y
+            @default_type integer
+            @type_list [integer, real]
+            @mixed_type optional
+            @multivalue optional
+            @default_value 200
+        @parameter Column2
+            @description The column coordinate of the end point
+            @sem_type point.x
+            @default_type integer
+            @type_list [integer, real]
+            @mixed_type optional
+            @multivalue optional
+            @default_value 200
+        @parameter HeadLength
+            @description The length of the arrow head in pixels
+            @sem_type number
+            @default_type integer
+            @type_list [integer, real]
+            @mixed_type optional
+            @multivalue optional
+            @default_value 5
+            @suggested_values '[2,3,5,10,20]'
+        @parameter HeadWidth
+            @description The width of the arrow head in pixels
+            @sem_type number
+            @default_type integer
+            @type_list [integer, real]
+            @mixed_type optional
+            @multivalue optional
+            @default_value 5
+            @suggested_values '[2,3,5,10,20]'
+    '''
+
+    * This procedure generates arrow shaped XLD contours,
+    * pointing from (Row1, Column1) to (Row2, Column2).
+    * If starting and end point are identical, a contour consisting
+    * of a single point is returned.
+    * 
+    * input parameters:
+    * Row1, Column1: Coordinates of the arrows' starting points
+    * Row2, Column2: Coordinates of the arrows' end points
+    * HeadLength, HeadWidth: Size of the arrow heads in pixels
+    * 
+    * output parameter:
+    * Arrow: The resulting XLD contour
+    * 
+    * The input tuples Row1, Column1, Row2, and Column2 have to be of
+    * the same length.
+    * HeadLength and HeadWidth either have to be of the same length as
+    * Row1, Column1, Row2, and Column2 or have to be a single element.
+    * If one of the above restrictions is violated, an error will occur.
+    * 
+    * 
+    * Initialization.
+    gen_empty_obj (Arrow)
+    * 
+    * Calculate the arrow length
+    distance_pp (Row1, Column1, Row2, Column2, Length)
+    * 
+    * Mark arrows with identical start and end point
+    * (set Length to -1 to avoid division-by-zero exception)
+    ZeroLengthIndices := find(Length,0)
+    if (ZeroLengthIndices != -1)
+        Length[ZeroLengthIndices] := -1
+    endif
+    * 
+    * Calculate auxiliary variables.
+    DR := 1.0 * (Row2 - Row1) / Length
+    DC := 1.0 * (Column2 - Column1) / Length
+    HalfHeadWidth := HeadWidth / 2.0
+    * 
+    * Calculate end points of the arrow head.
+    RowP1 := Row1 + (Length - HeadLength) * DR + HalfHeadWidth * DC
+    ColP1 := Column1 + (Length - HeadLength) * DC - HalfHeadWidth * DR
+    RowP2 := Row1 + (Length - HeadLength) * DR - HalfHeadWidth * DC
+    ColP2 := Column1 + (Length - HeadLength) * DC + HalfHeadWidth * DR
+    * 
+    * Finally create output XLD contour for each input point pair
+    for Index := 0 to |Length| - 1 by 1
+        if (Length[Index] == -1)
+            * Create_ single points for arrows with identical start and end point
+            gen_contour_polygon_xld (TempArrow, Row1[Index], Column1[Index])
+        else
+            * Create arrow contour
+            gen_contour_polygon_xld (TempArrow, [Row1[Index],Row2[Index],RowP1[Index],Row2[Index],RowP2[Index],Row2[Index]], [Column1[Index],Column2[Index],ColP1[Index],Column2[Index],ColP2[Index],Column2[Index]])
+        endif
+        concat_obj (Arrow, TempArrow, Arrow)
+    endfor
+    return ()
+endproc

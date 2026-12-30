@@ -1,0 +1,333 @@
+from './dev_resize_window_fit_size' import *
+
+public proc gen_confusion_matrix (tuple GroundTruthLabels, tuple PredictedClasses, tuple GenParamName, tuple GenParamValue, tuple WindowHandle, out tuple ConfusionMatrix)
+    '''
+    @short Compute a confusion matrix, which an be visualized and/or returned.
+    @description This procedure computes a confusion matrix, which can be visualized, returned, or both.
+    For this, the classes assigned in GroundTruthLabels and PredictedClasses are compared.
+    
+    WindowHandle determines the graphics window used for the display. 
+    ConfusionMatrix is a handle for the returned confusion matrix, see the parameter *'return_matrix'*.
+    
+    Using GenParamName and GenParamValue, you can configure the visualization or control the number of rows and columns of the matrix. The following entries are possible for GenParamName:
+    
+    - *'display_matrix'*:
+       Determine if the displayed matrix shows absolute (value *'absolute'*) or relative (value *'relative'*) numbers. If 'none' is chosen, no visualization is performed.<br/>
+       Default: *'absolute'*
+    
+    - *'return_matrix'*:
+       Determine if the returned ConfusionMatrix shows absolute (value *'absolute'*) or relative (value *'relative'*) numbers. If 'none' is chosen, no matrix is returned.<br/>
+       Default: *'absolute'*
+    
+    - *'display_color'*:
+       Display values in confusion matrix colored in green (diagonal) and red (off-diagonal) or only in white (*'false'*).<br/>
+       Default: *'true'*
+    
+    - *'display_column_width'*:
+       This key can have the following associated values:<br/>
+          - *'equal'* (default): All columns have the same width that equals the width of the longest row or column-name.\
+          - *'minimal'*: The columns are just as wide as the column-name string plus a small offset.
+    
+    - *'num_classes'*:
+       As default, this procedure calculates the number of unique ClassIDs within the GroundTruthLabels and uses it as the number of rows and columns of the matrix. If more classes exist than the ones occurring in the GroundTruthLabels, this key can be used to specify the total number of classes.<br/>
+       Default: *-1* (unused)
+    
+    
+    **Successor**: get_full_matrix, get_value_matrix, sum_matrix
+    @parameters
+        @parameter GroundTruthLabels
+            @description Tuple with the ground truth labels.
+            @sem_type string
+            @default_type string
+            @type_list string
+            @mixed_type false
+            @multivalue optional
+        @parameter PredictedClasses
+            @description Tuple with inferred classes.
+            @sem_type string
+            @default_type string
+            @type_list string
+            @mixed_type false
+            @multivalue optional
+        @parameter GenParamName
+            @description Name of the generic parameter.
+            @sem_type attribute.name
+            @default_type string
+            @type_list string
+            @mixed_type false
+            @multivalue optional
+            @suggested_values ['display_matrix', 'return_matrix', 'display_color', 'display_column_width']
+        @parameter GenParamValue
+            @description Value of the generic parameter.
+            @sem_type attribute.value
+            @default_type string
+            @type_list string
+            @mixed_type false
+            @multivalue optional
+            @suggested_values ['absolute', 'relative', 'true', 'false', 'minimal', 'equal', 'none']
+        @parameter WindowHandle
+            @description Handle of the window.
+            @sem_type window
+            @default_type integer
+            @type_list integer
+            @mixed_type false
+            @multivalue false
+        @parameter ConfusionMatrix
+            @description Handle of the resulting confusion matrix.
+            @sem_type matrix
+            @default_type integer
+            @type_list integer
+            @mixed_type false
+            @multivalue false
+    '''
+
+    * This procedure computes a confusion matrix.
+    * Therefore, it compares the classes
+    * assigned in GroundTruthLabels and PredictedClasses.
+    * The resulting confusion matrix can be
+    * visualized, returned, or both.
+    * In each case, the output can be changed
+    * via generic parameters using GenParamName and GenParamValue.
+    * For the visualization, the graphics window
+    * must be specified with WindowHandle.
+    * 
+    if (|GroundTruthLabels| != |PredictedClasses|)
+        throw ('Number of ground truth labels and predicted classes must be equal.')
+    endif
+    * 
+    * Set generic parameter defaults.
+    DisplayMatrix := 'absolute'
+    ReturnMatrix := 'absolute'
+    DisplayColor := 'true'
+    DisplayColumnWidth := 'minimal'
+    NumClasses := -1
+    * 
+    * Parse generic parameters.
+    for GenParamIndex := 0 to |GenParamName| - 1 by 1
+        if (GenParamName[GenParamIndex] == 'display_matrix')
+            * Set 'display_matrix'.
+            DisplayMatrix := GenParamValue[GenParamIndex]
+        elseif (GenParamName[GenParamIndex] == 'return_matrix')
+            * Set 'return_matrix'.
+            ReturnMatrix := GenParamValue[GenParamIndex]
+        elseif (GenParamName[GenParamIndex] == 'display_color')
+            * Set 'display_color'.
+            DisplayColor := GenParamValue[GenParamIndex]
+        elseif (GenParamName[GenParamIndex] == 'display_column_width')
+            * Set 'display_column_width'.
+            DisplayColumnWidth := GenParamValue[GenParamIndex]
+        elseif (GenParamName[GenParamIndex] == 'num_classes')
+            NumClasses := GenParamValue[GenParamIndex]
+        else
+            throw ('Unknown generic parameter: \'' + GenParamName[GenParamIndex] + '\'')
+        endif
+    endfor
+    * 
+    if (DisplayMatrix == 'relative' or ReturnMatrix == 'relative' or DisplayColor == 'true')
+        CalculateRelativeMatrix := 1
+    else
+        CalculateRelativeMatrix := 0
+    endif
+    * 
+    * Calculate the confusion matrix with absolute values
+    * and the confusion matrix with relative errors.
+    * We start with an empty matrix
+    * and add the number of matching labels.
+    if (NumClasses == -1)
+        Classes := uniq(sort(GroundTruthLabels))
+        NumClasses := |Classes|
+    else
+        Classes := [0:NumClasses - 1]
+    endif
+
+    create_matrix (NumClasses, NumClasses, 0, AbsoluteMatrixID)
+    if (CalculateRelativeMatrix)
+        create_matrix (NumClasses, NumClasses, 0, RelativeMatrixID)
+    endif
+    for ColumnMatrix := 0 to NumClasses - 1 by 1
+        Class := Classes[ColumnMatrix]
+        ThisLabel := GroundTruthLabels [==] Class
+        if (CalculateRelativeMatrix)
+            * Obtain the number of ground truth labels per class.
+            NumClassGroundTruth := sum(ThisLabel)
+        endif
+        for RowMatrix := 0 to NumClasses - 1 by 1
+            * Select classes for this row/column.
+            PredictedClass := Classes[RowMatrix]
+            * Check whether the input data
+            * corresponds to these classes.
+            ThisPredictedClass := PredictedClasses [==] PredictedClass
+            * Count the number of elements where the predicted class
+            * matches the ground truth label.
+            NumMatches := sum((ThisLabel + ThisPredictedClass) [==] 2)
+            * Set value in matrix.
+            set_value_matrix (AbsoluteMatrixID, RowMatrix, ColumnMatrix, NumMatches)
+            if (CalculateRelativeMatrix)
+                if (NumClassGroundTruth > 0)
+                    RelativeError := real(NumMatches) / NumClassGroundTruth
+                else
+                    RelativeError := 0
+                endif
+                set_value_matrix (RelativeMatrixID, RowMatrix, ColumnMatrix, RelativeError)
+            endif
+        endfor
+    endfor
+    * 
+    * Return the result.
+    if (ReturnMatrix == 'absolute')
+        copy_matrix (AbsoluteMatrixID, ConfusionMatrix)
+    elseif (ReturnMatrix == 'relative')
+        copy_matrix (RelativeMatrixID, ConfusionMatrix)
+    elseif (ReturnMatrix == 'none')
+        * No matrix is returned.
+    else
+        throw ('Unsupported mode for \'return_matrix\'')
+    endif
+    * 
+    * Display the matrix.
+    if (DisplayMatrix != 'none')
+        * 
+        * Find maximal string width and set display position parameters.
+        StringWidths := []
+        * Get the string width of each class.
+        for StringIndex := 0 to |Classes| - 1 by 1
+            String := Classes[StringIndex]
+            get_string_extents (WindowHandle, String, Ascent, Descent, StringWidth, StringHeight)
+            StringWidths := [StringWidths,StringWidth]
+        endfor
+        * The columns should have a minimum width for 4 characters.
+        get_string_extents (WindowHandle, 'test', Ascent, Descent, StringWidth, StringHeight)
+        MaxStringWidth := max2(max(StringWidths),StringWidth)
+        * Get the maximum string width
+        * and resize the window accordingly.
+        RowStart := 80
+        RowDistance := StringHeight + 10
+        RowEnd := StringHeight * 7
+        ColumnStart := 50 + MaxStringWidth
+        ColumnOffset := 20
+        ColumnEnd := ColumnOffset
+        * 
+        * Adapt the window size to fit the confusion matrix.
+        if (DisplayColumnWidth == 'minimal')
+            * Every column of the confusion matrix is as narrow as possible
+            * based to the respective string widths.
+            Width := sum(StringWidths) + ColumnOffset * NumClasses + ColumnStart + ColumnEnd
+        elseif (DisplayColumnWidth == 'equal')
+            * Every column of the confusion matrix should have the same width.
+            * based on the maximum string width.
+            Width := (MaxStringWidth + ColumnOffset) * NumClasses + ColumnStart + ColumnEnd
+        else
+            throw ('')
+        endif
+        Height := RowDistance * NumClasses + RowStart + RowEnd
+        dev_set_window (WindowHandle)
+        dev_clear_window ()
+        * 
+        * Set reasonable limits for graphics window (adapt if necessary).
+        WidthLimit := [450, 1920]
+        HeightLimit := [250, 1080]
+        if (Width > WidthLimit[1] or Height > HeightLimit[1])
+            throw ('Confusion Matrix does not fit into graphics window. Please adapt font and/or size limits.')
+        endif
+        dev_resize_window_fit_size (0, 0, Width, Height, WidthLimit, HeightLimit)
+        * 
+        * Get display coordinates.
+        * Get row coordinates for display.
+        TextRow := []
+        for ColumnMatrix := 0 to NumClasses - 1 by 1
+            TextRow := [TextRow,[0:RowDistance:(NumClasses - 1) * RowDistance]]
+        endfor
+        * Get column coordinates for display.
+        TextColumn := []
+        for Index := 0 to NumClasses - 1 by 1
+            TextColumn := [TextColumn,gen_tuple_const(NumClasses,ColumnStart)]
+            if (DisplayColumnWidth == 'minimal')
+                ColumnStart := ColumnStart + StringWidths[Index] + ColumnOffset
+            elseif (DisplayColumnWidth == 'equal')
+                ColumnStart := ColumnStart + MaxStringWidth + ColumnOffset
+            endif
+        endfor
+        * Display the confusion matrix with a margin from the top.
+        TextRow := TextRow + RowStart
+        * Display axis titles.
+        dev_disp_text ('Ground truth labels', 'window', 'top', 'right', 'white', 'box', 'false')
+        dev_disp_text ('Predicted classes', 'window', 'bottom', 'left', 'white', 'box', 'false')
+        for Index := 0 to |Classes| - 1 by 1
+            Text := Classes[Index]
+            * Display predicted class names.
+            Row := TextRow[Index]
+            Column := TextColumn[0] - MaxStringWidth - ColumnOffset
+            dev_disp_text (Text, 'window', Row, Column, 'light gray', 'box', 'false')
+            * Display ground truth label names.
+            Row := TextRow[0] - RowDistance
+            Column := TextColumn[Index * NumClasses]
+            dev_disp_text (Text, 'window', Row, Column, 'light gray', 'box', 'false')
+        endfor
+        * 
+        * Get the confusion matrix values for display.
+        if (DisplayMatrix == 'absolute')
+            * Displayed matrix corresponds to the transposed returned matrix.
+            transpose_matrix (AbsoluteMatrixID, AbsoluteTransposedMatrixID)
+            get_full_matrix (AbsoluteTransposedMatrixID, MatrixText)
+            clear_matrix (AbsoluteTransposedMatrixID)
+            * Align the numbers right.
+            max_matrix (AbsoluteMatrixID, 'full', MatrixMaxID)
+            get_full_matrix (MatrixMaxID, MaxValue)
+            clear_matrix (MatrixMaxID)
+            StringConversion := int(ceil(log10(MaxValue))) + '.0f'
+            MatrixText := MatrixText$StringConversion
+        else
+            * Displayed matrix corresponds to the transposed returned matrix.
+            transpose_matrix (RelativeMatrixID, RelativeTransposedMatrixID)
+            get_full_matrix (RelativeTransposedMatrixID, MatrixText)
+            clear_matrix (RelativeTransposedMatrixID)
+            MatrixText := MatrixText$'.2f'
+        endif
+        * Set color for displayed confusion matrix.
+        if (DisplayColor == 'true')
+            tuple_gen_const (|MatrixText|, '#666666', TextColor)
+            * Use the relative values to adapt the color of the text.
+            transpose_matrix (RelativeMatrixID, RelativeTransposedMatrixID)
+            get_full_matrix (RelativeTransposedMatrixID, RelativeValues)
+            clear_matrix (RelativeTransposedMatrixID)
+            * Set the colors and respective thresholds for the off-diagonal values.
+            Thresholds := [0.0, 0.05, 0.1, 0.2]
+            Colors := ['#8C4D4D', '#B33333', '#D91A1A', '#FF0000']
+            for Index := 0 to |Thresholds| - 1 by 1
+                tuple_greater_elem (RelativeValues, Thresholds[Index], Greater)
+                tuple_find (Greater, 1, Indices)
+                if (Indices != -1)
+                    tuple_replace (TextColor, Indices, Colors[Index], TextColor)
+                else
+                    break
+                endif
+            endfor
+            * Set the colors and respective thresholds for the diagonal values.
+            Thresholds := [-0.01, 0.60, 0.80, 0.90, 0.95, 0.98]
+            Colors := ['#666666', '#508650', '#419C41', '#2BBD2B', '#15DE15', '#00FF00']
+            for DiagonalIndex := 0 to NumClasses - 1 by 1
+                get_value_matrix (RelativeMatrixID, DiagonalIndex, DiagonalIndex, Value)
+                for Index := 0 to |Thresholds| - 1 by 1
+                    if (Value > Thresholds[Index])
+                        TextColor[DiagonalIndex * (NumClasses + 1)] := Colors[Index]
+                    else
+                        break
+                    endif
+                endfor
+            endfor
+        else
+            * Default value for the text color.
+            tuple_gen_const (|MatrixText|, 'white', TextColor)
+        endif
+        * 
+        * Display confusion matrix.
+        dev_disp_text (MatrixText, 'window', TextRow, TextColumn, TextColor, 'box', 'false')
+        * 
+        * Clean up.
+        if (CalculateRelativeMatrix)
+            clear_matrix (RelativeMatrixID)
+        endif
+        clear_matrix (AbsoluteMatrixID)
+    endif
+    return ()
+endproc

@@ -1,0 +1,92 @@
+public proc timespan_string (tuple TotalSeconds, tuple Format, out tuple TimeString)
+    '''
+    @short Create a formatted string of a time span.
+    @description This procedure creates a readable representation of a time span given the elapsed time in seconds.
+    The 'Format' parameter determines the format of the output string. There are the following options:
+    - 'auto' prints the highest non-zero unit and all remaining sub-units.
+    - 'top1' prints the highest non-zero unit.
+    - 'top2' prints the highest non-zero unit and the following sub-unit.
+    - 'dhms' prints a Days-Hours-Minutes-Seconds string.
+    - 'hms' prints a Hours-Minutes-Seconds string, where hours can be >= 24.
+    @parameters
+        @parameter TotalSeconds
+            @description Time span in seconds.
+            @sem_type number
+            @default_type integer
+            @type_list [integer, real]
+        @parameter Format
+            @description The format of the resulting time string.
+            @sem_type string
+            @default_type string
+            @type_list string
+            @default_value 'auto'
+            @suggested_values ['auto', 'top1', 'top2', 'dhms', 'hms']
+        @parameter TimeString
+            @description The formatted time string.
+            @sem_type string
+            @default_type string
+            @type_list string
+    '''
+
+    * 
+    * This procedure creates a readable representation of a time span
+    * given the elapsed time in seconds.
+    * 
+    * Ensure that the input is an integer.
+    TotalSeconds := int(TotalSeconds)
+    * 
+    Seconds := TotalSeconds % 60
+    * 
+    TotalMinutes := TotalSeconds / 60
+    Minutes := TotalMinutes % 60
+    * 
+    TotalHours := TotalSeconds / 3600
+    Hours := TotalHours % 24
+    * 
+    Days := TotalSeconds / 86400
+    * 
+    if (Format == 'auto')
+        * Print the highest non-zero unit and all remaining sub-units.
+        if (Days > 0)
+            TimeString := Days$'d' + 'd ' + Hours$'d' + 'h ' + Minutes$'d' + 'm ' + Seconds$'d' + 's'
+        elseif (Hours > 0)
+            TimeString := Hours$'d' + 'h ' + Minutes$'d' + 'm ' + Seconds$'d' + 's'
+        elseif (Minutes > 0)
+            TimeString := Minutes$'d' + 'm ' + Seconds$'d' + 's'
+        else
+            TimeString := Seconds$'d' + 's'
+        endif
+    elseif (Format == 'top1')
+        * Print the highest non-zero unit.
+        if (Days > 0)
+            TimeString := Days$'d' + 'd'
+        elseif (Hours > 0)
+            TimeString := Hours$'d' + 'h'
+        elseif (Minutes > 0)
+            TimeString := Minutes$'d' + 'm'
+        else
+            TimeString := Seconds$'d' + 's'
+        endif
+    elseif (Format == 'top2')
+        * Print the highest non-zero unit and the following sub-unit.
+        if (Days > 0)
+            TimeString := Days$'d' + 'd ' + Hours$'d' + 'h'
+        elseif (Hours > 0)
+            TimeString := Hours$'d' + 'h ' + Minutes$'d' + 'm'
+        elseif (Minutes > 0)
+            TimeString := Minutes$'d' + 'm ' + Seconds$'d' + 's'
+        else
+            TimeString := Seconds$'d' + 's'
+        endif
+    elseif (Format == 'dhms')
+        * Print a Days-Hours-Minutes-Seconds string.
+        TimeString := Days$'d' + 'd ' + Hours$'d' + 'h ' + Minutes$'d' + 'm ' + Seconds$'d' + 's'
+    elseif (Format == 'hms')
+        * Print a Hours-Minutes-Seconds string, where hours can be >= 24.
+        TimeString := TotalHours$'d' + 'h ' + Minutes$'d' + 'm ' + Seconds$'d' + 's'
+    else
+        throw ('Unknown format string.')
+    endif
+    * 
+    return ()
+endproc

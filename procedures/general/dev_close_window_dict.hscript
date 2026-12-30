@@ -1,0 +1,53 @@
+public proc dev_close_window_dict (tuple WindowHandleDict)
+    '''
+    @short Close all window handles contained in a dictionary.
+    @description This procedure closes all windows whose handle is contained in the dictionary WindowHandleDict and removes the entries in the dictionary.
+    @parameters
+        @parameter WindowHandleDict
+            @description Dictionary containing window handles.
+            @sem_type dict
+            @default_type integer
+            @type_list integer
+            @mixed_type false
+            @multivalue optional
+            @default_value 'WindowHandleDict'
+    '''
+
+    * 
+    * This procedure closes all window handles
+    * that are contained in the dictionary WindowHandleDict.
+    * 
+    WindowHandleDicts := WindowHandleDict
+    for WindowDictIdx := 0 to |WindowHandleDicts| - 1 by 1
+        WindowHandleDict := WindowHandleDicts[WindowDictIdx]
+        get_dict_param (WindowHandleDict, 'keys', [], WindowHandleKeys)
+        for Index := 0 to |WindowHandleKeys| - 1 by 1
+            try
+                get_dict_tuple (WindowHandleDict, WindowHandleKeys[Index], WindowHandles)
+            catch (Exception)
+                continue
+            endtry
+            RemovedWindowIndices := []
+            for WindowHandleIndex := 0 to |WindowHandles| - 1 by 1
+                * Not every entry has to be a window handle, therefore use try-catch.
+                try
+                    * Call set_window_param to check if the handle is a window handle.
+                    set_window_param (WindowHandles[WindowHandleIndex], 'flush', 'true')
+                    dev_set_window (WindowHandles[WindowHandleIndex])
+                    dev_close_window ()
+                    RemovedWindowIndices := [RemovedWindowIndices,WindowHandleIndex]
+                catch (Exception)
+                endtry
+            endfor
+            tuple_remove (WindowHandles, RemovedWindowIndices, WindowHandles)
+            * If some entries remained, set reduced tuple. Otherwise, remove whole key entry.
+            if (|WindowHandles| > 0)
+                set_dict_tuple (WindowHandleDict, WindowHandleKeys[Index], WindowHandles)
+            else
+                remove_dict_key (WindowHandleDict, WindowHandleKeys[Index])
+            endif
+        endfor
+    endfor
+    * 
+    return ()
+endproc

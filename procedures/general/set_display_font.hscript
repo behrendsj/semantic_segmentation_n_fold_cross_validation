@@ -1,0 +1,129 @@
+public proc set_display_font (tuple WindowHandle, tuple Size, tuple Font, tuple Bold, tuple Slant)
+    '''
+    @short Set font independent of OS
+    @description This procedure sets the text font of the current window with the specified attributes Size, Bold and Slant. 
+    As font, the font name or one of the strings *'mono'*, *'sans'*, *'serif'* can be used.
+    
+    
+    **Attention**: For *'mono'*, *'sans'*, and *'serif'*, it is assumed that at least one of the following fonts is installed on the system:
+    
+    *'mono'*: 'Consolas'*, *'Menlo'*, *'Courier'*, *'Courier 10 Pitch'*, *'FreeMono'*\
+    *'sans'*: *'Luxi Sans'*, *'DejaVu Sans'*, *'FreeSans'*, *'Arial'*\
+    *'serif'*: *'Times New Roman'*, *'Luxi Serif'*, *'DejaVu Serif'*, *'FreeSerif'*, *'Utopia'*
+    
+    **Predecessor**: dev_open_window, open_window, dev_open_window_fit_image, dev_open_window_fit_size
+    
+    **Successor**: disp_text, disp_continue_message, set_tposition, write_string
+    
+    **Alternatives**: set_font
+    
+    **See also**: set_font
+    @example dev_open_window_fit_image(Image,0 , 0, 400, 400, WindowHandle)
+    set_display_font(WindowHandle, 16, 'mono', 'true', 'false')
+    disp_text (WindowHandle,'Hello World!', 'window', 10, 10, 'black', [], [])
+    @keywords set font
+    @parameters
+        @parameter WindowHandle
+            @description The window handle of the window, where the font will be set
+            @sem_type window
+            @default_type integer
+            @type_list integer
+            @mixed_type false
+        @parameter Size
+            @description The font size on Windows systems. If Size=-1, the default of 16 is used.
+            On Linux systems, ALL values are multiplied with 1.25 and then mapped to [11, 14, 17, 20, 25, 34].
+            @sem_type integer
+            @default_type integer
+            @type_list integer
+            @multivalue false
+            @default_value 16
+            @suggested_values '[9, 11, 14, 16, 20, 27]'
+        @parameter Font
+            @description The font name. Either 'mono', 'sans',  'serif' or a specific font name can be used. 'mono' will be mapped to 'Courier New' on Windows and to 'courier' on Linux. 'sans' will be mapped to 'Arial' on Windows and to 'helvetica' on Linux. 'serif' will be mapped to 'Times New Roman' on Windows and to 'times' on Linux.
+            @sem_type attribute.value
+            @default_type string
+            @type_list string
+            @multivalue false
+            @default_value 'mono'
+            @suggested_values ['mono', 'sans', 'serif']
+        @parameter Bold
+            @description If set to 'true', a bold font is used
+            @sem_type attribute.value
+            @default_type string
+            @type_list string
+            @multivalue false
+            @default_value 'true'
+            @value_list ['true', 'false']
+        @parameter Slant
+            @description If set to 'true', a slanted font is used
+            @sem_type attribute.value
+            @default_type string
+            @type_list string
+            @default_value 'false'
+            @value_list ['true', 'false']
+    '''
+
+    * This procedure sets the text font of the current window with
+    * the specified attributes.
+    * 
+    * Input parameters:
+    * WindowHandle: The graphics window for which the font will be set
+    * Size: The font size. If Size=-1, the default of 16 is used.
+    * Bold: If set to 'true', a bold font is used
+    * Slant: If set to 'true', a slanted font is used
+    * 
+    get_system ('operating_system', OS)
+    if (Size == [] or Size == -1)
+        Size := 16
+    endif
+    if (OS{0:2} == 'Win')
+        * Restore previous behavior
+        Size := int(1.13677 * Size)
+    else
+        Size := int(Size)
+    endif
+    if (Font == 'Courier')
+        Fonts := ['Courier', 'Courier 10 Pitch', 'Courier New', 'CourierNew', 'Liberation Mono']
+    elseif (Font == 'mono')
+        Fonts := ['Consolas', 'Menlo', 'Courier', 'Courier 10 Pitch', 'FreeMono', 'Liberation Mono', 'DejaVu Sans Mono']
+    elseif (Font == 'sans')
+        Fonts := ['Luxi Sans', 'DejaVu Sans', 'FreeSans', 'Arial', 'Liberation Sans']
+    elseif (Font == 'serif')
+        Fonts := ['Times New Roman', 'Luxi Serif', 'DejaVu Serif', 'FreeSerif', 'Utopia', 'Liberation Serif']
+    else
+        Fonts := Font
+    endif
+    Style := ''
+    if (Bold == 'true')
+        Style := Style + 'Bold'
+    elseif (Bold != 'false')
+        Exception := 'Wrong value of control parameter Bold'
+        throw (Exception)
+    endif
+    if (Slant == 'true')
+        Style := Style + 'Italic'
+    elseif (Slant != 'false')
+        Exception := 'Wrong value of control parameter Slant'
+        throw (Exception)
+    endif
+    if (Style == '')
+        Style := 'Normal'
+    endif
+    query_font (WindowHandle, AvailableFonts)
+    Font := ''
+    for Fdx := 0 to |Fonts| - 1 by 1
+        Indices := find(AvailableFonts,Fonts[Fdx])
+        if (|Indices| > 0)
+            if (Indices[0] >= 0)
+                Font := Fonts[Fdx]
+                break
+            endif
+        endif
+    endfor
+    if (Font == '')
+        throw ('Wrong value of control parameter Font')
+    endif
+    Font := Font + '-' + Style + '-' + Size
+    set_font (WindowHandle, Font)
+    return ()
+endproc
