@@ -1,0 +1,361 @@
+from 'procedures/dl/dl_dataset' import *
+from 'procedures/dl/dl_evaluation' import *
+from 'procedures/dl/dl_preprocessing' import *
+from 'procedures/dl/dl_training' import *
+from 'procedures/dl/dl_visualization' import *
+from 'procedures/general/dev_close_window_dict' import *
+from 'procedures/general/dev_update_off' import *
+from 'procedures/general/list_image_files' import *
+from 'procedures/general/set_display_font' import *
+from 'procedures/general/tuple_shuffle' import *
+from 'procedures/general/remove_dir_recursively' import *
+
+public proc distribute_dl_dataset_n_fold (tuple DLDataset, tuple NumFolds, tuple FoldIndex, out tuple SampleFoldIndices)
+    * Assign each sample to exactly one fold, balancing class presence where possible.
+    if (NumFolds < 2)
+        throw ('NumFolds must be at least 2.')
+    endif
+    if (FoldIndex < 0 or FoldIndex >= NumFolds)
+        throw ('FoldIndex must be between 0 and NumFolds - 1.')
+    endif
+    get_dict_tuple (DLDataset, 'samples', DLSamples)
+    NumSamples := |DLSamples|
+    if (NumSamples < NumFolds)
+        throw ('NumFolds cannot exceed the number of dataset samples.')
+    endif
+    get_dict_tuple (DLDataset, 'class_ids', ClassIDs)
+    get_dict_tuple (DLDataset, 'segmentation_dir', SegmentationDir)
+    * Collect image indices for each class found in its segmentation mask.
+    NumSamplesPerClass := gen_tuple_const(|ClassIDs|, 0)
+    SampleIndicesPerClass := gen_tuple_const(|ClassIDs| * NumSamples, -1)
+    * Outer loop: read each image's mask. Inner loop: list the image under every class in that mask.
+    * SampleIndicesPerClass is a flat table with NumSamples slots per class.
+    for SampleIndex := 0 to NumSamples - 1 by 1
+        get_dict_tuple (DLSamples[SampleIndex], 'segmentation_file_name', SegmentationFileName)
+        read_image (SegmentationImage, SegmentationDir + '/' + SegmentationFileName)
+        gray_histo_abs (SegmentationImage, SegmentationImage, 1, AbsoluteHisto)
+        Labels := find(AbsoluteHisto [>] 0, 1)
+        for LabelIndex := 0 to |Labels| - 1 by 1
+            ClassIndex := find(ClassIDs [==] Labels[LabelIndex], 1)
+            if (ClassIndex[0] >= 0)
+                ClassIndex := ClassIndex[0]
+                Offset := ClassIndex * NumSamples + NumSamplesPerClass[ClassIndex]
+                SampleIndicesPerClass[Offset] := SampleIndex
+                NumSamplesPerClass[ClassIndex] := NumSamplesPerClass[ClassIndex] + 1
+            endif
+        endfor
+    endfor
+    * Process rare classes first; a sample shared by classes is assigned only once.
+    SampleFoldIndices := gen_tuple_const(NumSamples, -1)
+    FoldSampleCounts := gen_tuple_const(NumFolds, 0)
+    AssignedSampleIndices := []
+    ClassOrder := sort_index(NumSamplesPerClass)
+    * Outer loop: distribute the images over the folds, one class at a time.
+    for ClassOrderIndex := 0 to |ClassIDs| - 1 by 1
+        ClassIndex := ClassOrder[ClassOrderIndex]
+        ClassSampleCount := NumSamplesPerClass[ClassIndex]
+        if (ClassSampleCount > 0)
+            Offset := ClassIndex * NumSamples
+            ClassSampleIndices := SampleIndicesPerClass[Offset:Offset + ClassSampleCount - 1]
+            tuple_shuffle (ClassSampleIndices, ClassSampleIndices)
+            FoldClassCounts := gen_tuple_const(NumFolds, 0)
+            * Count the images of this class that an earlier (rarer) class already put into each fold.
+            for Index := 0 to |ClassSampleIndices| - 1 by 1
+                SampleIndex := ClassSampleIndices[Index]
+                if (SampleFoldIndices[SampleIndex] >= 0)
+                    ExistingFoldIndex := SampleFoldIndices[SampleIndex]
+                    FoldClassCounts[ExistingFoldIndex] := FoldClassCounts[ExistingFoldIndex] + 1
+                endif
+            endfor
+            UnassignedSampleIndices := select_mask(ClassSampleIndices, SampleFoldIndices[ClassSampleIndices] [<] 0)
+            * Deal the remaining images of this class, one by one, to the fold with the fewest of this class.
+            for Index := 0 to |UnassignedSampleIndices| - 1 by 1
+                SampleIndex := UnassignedSampleIndices[Index]
+                ChosenFoldIndex := 0
+                * Find that fold (on a tie, the lowest fold number wins).
+                for FoldSearchIndex := 1 to NumFolds - 1 by 1
+                    if (FoldClassCounts[FoldSearchIndex] < FoldClassCounts[ChosenFoldIndex])
+                        ChosenFoldIndex := FoldSearchIndex
+                    endif
+                endfor
+                SampleFoldIndices[SampleIndex] := ChosenFoldIndex
+                FoldClassCounts[ChosenFoldIndex] := FoldClassCounts[ChosenFoldIndex] + 1
+                FoldSampleCounts[ChosenFoldIndex] := FoldSampleCounts[ChosenFoldIndex] + 1
+            endfor
+            AssignedSampleIndices := sort(uniq([AssignedSampleIndices, ClassSampleIndices]))
+        endif
+    endfor
+    * Put samples without any recognized class into the currently smallest fold.
+    * Outer loop: take each leftover image. Inner loop: find the fold with the fewest images.
+    UnassignedSampleIndices := difference([0:NumSamples - 1], AssignedSampleIndices)
+    for Index := 0 to |UnassignedSampleIndices| - 1 by 1
+        SampleIndex := UnassignedSampleIndices[Index]
+        ChosenFoldIndex := 0
+        for FoldSearchIndex := 1 to NumFolds - 1 by 1
+            if (FoldSampleCounts[FoldSearchIndex] < FoldSampleCounts[ChosenFoldIndex])
+                ChosenFoldIndex := FoldSearchIndex
+            endif
+        endfor
+        SampleFoldIndices[SampleIndex] := ChosenFoldIndex
+        FoldSampleCounts[ChosenFoldIndex] := FoldSampleCounts[ChosenFoldIndex] + 1
+    endfor
+    
+    return ()
+endproc
+
+public proc models_exist (tuple ModelBaseName, tuple NumFolds, out tuple ModelsExist)
+    *
+    * Checks if the training has been done already
+    ModelsExistTup[0:NumFolds-1] := false
+    for IndexFold := 0 to NumFolds-1 by 1
+        file_exists(ModelBaseName+IndexFold+'.hdl', FileExists)
+        if (FileExists)
+            ModelsExistTup[IndexFold] := true
+        endif
+    endfor
+    
+    if (sum(ModelsExistTup)==NumFolds)
+        ModelsExist := true
+    else
+        ModelsExist := false
+    endif
+    return ()
+endproc
+
+public proc clean_up_output (tuple OutputDir, tuple RemoveResults)
+    '''
+    @short Local example procedure for cleaning up files written by example script.
+    @parameters
+        @parameter OutputDir
+            @description Output directory, where preprocessed data are written to.
+            @sem_type filename.dir
+            @default_type string
+            @type_list string
+            @mixed_type false
+            @multivalue false
+    '''
+
+    * This local example procedure cleans up the output of the example.
+    * 
+    if (not RemoveResults)
+        return ()
+    endif
+    * Display a warning.
+    dev_open_window (0, 0, 600, 300, 'black', WindowHandle)
+    set_display_font (WindowHandle, 16, 'mono', 'true', 'false')
+    WarningCleanup := ['Congratulations, you have finished the example.', '', 'Unless you would like to use the output data / model,', 'press F5 to clean up.']
+    dev_disp_text (WarningCleanup, 'window', 'center', 'center', ['black', 'black', 'coral', 'coral', 'coral'], [], [])
+    * 
+    stop ()
+    dev_close_window ()
+    * 
+    * Delete all outputs of the example.
+    remove_dir_recursively (OutputDir)
+    delete_file ('model_best.hdl')
+    delete_file ('model_best_info.hdict')
+    return ()
+endproc
+
+
+* 
+* Deep learning segmentation workflow:
+* 
+* This example shows the overall workflow for
+* deep learning segmentation.
+* 
+* PLEASE NOTE:
+* - This is a bare-bones example.
+* - For this, default parameters are used as much as possible.
+*   Hence, the results may differ from those obtained in other examples.
+* - For more detailed steps, please refer to the respective examples from the series,
+*   e.g., segment_pill_defects_deep_learning_1_preprocess.hdev etc.
+* 
+
+dev_close_window ()
+dev_update_off ()
+set_system ('seed_rand', 42)
+* 
+* ***   0) SET INPUT/OUTPUT PATHS AND DATASET PARAMETERS   ***
+* 
+ImageDir := 'pill_mint'
+SegmentationDir := 'labels/pill_mint'
+* 
+OutputDir := 'segment_pill_defects_data'
+* 
+ClassNames := ['ok', 'nok']
+ClassIDs := [0, 1]
+*
+DLModelName := 'pretrained_dl_segmentation_compact.hdl'
+ImageSize := 400
+*
+TrainingResultsDir := 'training_models_and_info'
+BaseName := TrainingResultsDir+'/model_final_fold_'
+* Set to true, if the results should be deleted after running this program.
+RemoveResults := false
+* 
+* ***   1.) PREPARE   ***
+* 
+* Read and prepare the DLDataset.
+read_dl_dataset_segmentation (ImageDir, SegmentationDir, ClassNames, ClassIDs, [], [], [], DLDataset)
+*
+* Cross-validation: each fold is held out once.
+NumFolds := 5
+
+DoTrain := true
+if (not DoTrain)
+    models_exist (BaseName, NumFolds, ModelsExist)
+    if (not ModelsExist)
+        throw ('Training has not been done for all folds')
+        return ()
+    endif
+else
+    for IndexFold := 0 to NumFolds - 1 by 1
+        * Reset the seed so that every iteration uses the same fold assignment.
+        if (IndexFold==0)
+            distribute_dl_dataset_n_fold (DLDataset, NumFolds, IndexFold, SampleFoldIndices)
+            * Here, existing preprocessed data will be overwritten if necessary.
+            file_exists(TrainingResultsDir, DirExists)
+            if (DirExists)
+                remove_dir_recursively(TrainingResultsDir)
+            endif
+            make_dir (TrainingResultsDir)
+        endif
+        * The selected fold is held out; all remaining folds train the model.
+        NumSamples := |DLDataset.samples|
+        for SampleIndex := 0 to NumSamples - 1 by 1
+            if (SampleFoldIndices[SampleIndex] == IndexFold)
+                set_dict_tuple (DLDataset.samples[SampleIndex], 'split', 'validation')
+            else
+                set_dict_tuple (DLDataset.samples[SampleIndex], 'split', 'train')
+            endif
+        endfor   
+        * 
+        * Each iteration requires preprocessing of the data set only after the (new) split
+        * to re-calculate the class weight for the backpropagation step during training
+        PreprocessSettings := dict{overwrite_files: 'auto'}
+        create_dl_preprocess_param ('segmentation', ImageSize, ImageSize, 3, -127, 128, 'none', 'full_domain', [], [], [], [], DLPreprocessParam)
+        preprocess_dl_dataset (DLDataset, OutputDir, DLPreprocessParam, PreprocessSettings, DLDatasetFileName)
+        * Inspect 10 randomly selected preprocessed DLSamples visually.
+        WindowDict := dict{}
+        find_dl_samples (DLDataset.samples, 'split', 'train', 'match', TrainSampleIndices)
+        for Index := 0 to 9 by 1
+            SampleIndex := TrainSampleIndices[round(rand(1) * (|TrainSampleIndices| - 1))]
+            read_dl_samples (DLDataset, SampleIndex, DLSample)
+            dev_display_dl_data (DLSample, [], DLDataset, ['segmentation_image_ground_truth', 'segmentation_weight_map'], [], WindowDict)
+            dev_disp_text ('Press F5 to continue', 'window', 'bottom', 'right', 'black', [], [])
+            * stop ()
+        endfor
+        dev_close_window_dict (WindowDict)
+        * 
+        * ***   2.) TRAIN   ***
+        * 
+        * Read a pretrained model and adapt its parameters
+        * according to the dataset.
+        read_dl_model (DLModelName, DLModelHandle)
+        set_dl_model_param_based_on_preprocessing (DLModelHandle, DLPreprocessParam, ClassIDs)
+        set_dl_model_param (DLModelHandle, 'class_names', ClassNames)
+        * Set training related model parameters.
+        * Training can be performed on a GPU or CPU.
+        * See the respective system requirements in the Installation Guide.
+        * If possible a GPU is used in this example.
+        * In case you explicitly wish to run this example on the CPU,
+        * choose the CPU device instead.
+        query_available_dl_devices (['runtime', 'runtime'], ['gpu', 'cpu'], DLDeviceHandles)
+        if (|DLDeviceHandles| == 0)
+            throw ('No supported device found to continue this example.')
+        endif
+        * Due to the filter used in query_available_dl_devices, the first device is a GPU, if available.
+        DLDevice := DLDeviceHandles[0]
+        get_dl_device_param (DLDevice, 'type', DLDeviceType)
+        if (DLDeviceType == 'cpu')
+            * The number of used threads may have an impact
+            * on the training duration.
+            NumThreadsTraining := 4
+            set_system ('thread_num', NumThreadsTraining)
+        endif
+        * 
+        * For details see the documentation of set_dl_model_param () and get_dl_model_param ().
+        * Lower batch sizes decrease the amount of memory consumed.
+        set_dl_model_param (DLModelHandle, 'batch_size', 4)
+        set_dl_model_param (DLModelHandle, 'learning_rate', 0.0001)
+        set_dl_model_param (DLModelHandle, 'device', DLDevice)
+        * 
+        * Here, we run a short training of 10 epochs.
+        * For better model performance increase the number of epochs
+        * and train as long as your compute budget allows,
+        * e.g., for 100, 1000 or 3000 epochs.
+        Serialization := dict{}
+        Serialization.type := 'final'
+        Serialization.basename := BaseName+IndexFold
+        create_dl_train_param (DLModelHandle, 10, 1, 'true', 42, ['serialize'], [Serialization], TrainParam)
+        * The training and thus the call of train_dl_model_batch ()
+        * is done using the following procedure.
+        train_dl_model (DLDataset, DLModelHandle, TrainParam, 0, TrainResults, TrainInfos, EvaluationInfos)
+        * 
+        * Read the best model, which is written to file by train_dl_model.
+        read_dl_model (Serialization.basename+'.hdl', DLModelHandle)
+        dev_disp_text ('Press F5 to continue', 'window', 'bottom', 'left', 'black', [], [])
+        * stop ()
+        * 
+        dev_close_window ()
+        dev_close_window ()
+        * 
+        * ***   3.) EVALUATE   ***
+        * 
+        GenParamEval := dict{show_progress: true}
+        GenParamEval.measures := ['mean_iou', 'pixel_accuracy', 'class_pixel_accuracy', 'pixel_confusion_matrix']
+        * 
+        set_dl_model_param (DLModelHandle, 'device', DLDevice)
+        evaluate_dl_model (DLDataset, DLModelHandle, 'split', 'validation', GenParamEval, EvaluationResult, EvalParams)
+        write_dict (EvaluationResult, BaseName+'_eval_result.hdict',[], [])
+        *evaluate_dl_model (DLDataset, DLModelHandle, 'split', 'test', GenParamEval, EvaluationResult, EvalParams)
+        * 
+        GenParamEvalDisplay := dict{display_mode: ['measures', 'absolute_confusion_matrix']}
+        dev_display_segmentation_evaluation (EvaluationResult, EvalParams, GenParamEvalDisplay, WindowDict)
+        dev_disp_text ('Press F5 to continue', 'window', 'bottom', 'right', 'black', [], [])
+        *stop ()
+        dev_close_window_dict (WindowDict)
+        * 
+        * ***   4.) INFER   ***
+        * 
+        * To demonstrate the inference steps, we apply the
+        * trained model to some randomly chosen example images.
+        list_image_files (ImageDir, 'default', 'recursive', ImageFiles)
+        tuple_shuffle (ImageFiles, ImageFilesShuffled)
+        * 
+        * Create dictionaries used in visualization.
+        WindowDict := dict{}
+        DLDatasetInfo := dict{}
+        get_dl_model_param (DLModelHandle, 'class_ids', DLDatasetInfo.class_ids)
+        get_dl_model_param (DLModelHandle, 'class_names', DLDatasetInfo.class_names)
+        for IndexInference := 0 to 9 by 1
+            read_image (Image, ImageFilesShuffled[IndexInference])
+            gen_dl_samples_from_images (Image, DLSample)
+            preprocess_dl_samples (DLSample, DLPreprocessParam)
+            apply_dl_model (DLModelHandle, DLSample, [], DLResult)
+            * 
+            dev_display_dl_data (DLSample, DLResult, DLDatasetInfo, ['segmentation_image_result', 'segmentation_confidence_map'], [], WindowDict)
+            dev_disp_text ('Press F5 to continue', 'window', 'bottom', 'right', 'black', [], [])
+    *        stop ()
+        endfor
+        dev_close_window_dict (WindowDict)
+        * 
+        * ***   5.) REMOVE FILES   ***
+        * 
+        clean_up_output (OutputDir, RemoveResults)
+    endfor
+endif
+
+*
+* n-fold cross-validation - evaluate the results of all folds
+stop()
+
+MeanIOUAll := []
+
+for IndexFold := 0 to NumFolds-1 by 1
+    read_dict (BaseName+IndexFold+'_eval_result',[], [], EvalDictFold)
+    MeanIOUAll := [MeanIOUAll, EvalDictFold.mean_iou]
+endfor
+
+MeanMeanIOU := mean(MeanIOUAll)
+DevMeanIOU := deviation(MeanIOUAll)
