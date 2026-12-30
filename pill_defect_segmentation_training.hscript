@@ -186,8 +186,12 @@ OutputDir := 'segment_pill_defects_data'
 ClassNames := ['ok', 'nok']
 ClassIDs := [0, 1]
 *
-DLModelName := 'pretrained_dl_segmentation_compact.hdl'
+* DLModelName := 'pretrained_dl_segmentation_compact.hdl'
+DLModelName := 'pretrained_dl_segmentation_advanced_medium.hdl'
 ImageSize := 400
+* Training hyperparameters
+NumEpochs := 20
+LearningRate := 0.0005
 *
 TrainingResultsDir := 'training_models_and_info'
 BaseName := TrainingResultsDir+'/model_final_fold_'
@@ -278,7 +282,7 @@ else
         * For details see the documentation of set_dl_model_param () and get_dl_model_param ().
         * Lower batch sizes decrease the amount of memory consumed.
         set_dl_model_param (DLModelHandle, 'batch_size', 4)
-        set_dl_model_param (DLModelHandle, 'learning_rate', 0.0001)
+        set_dl_model_param (DLModelHandle, 'learning_rate', LearningRate)
         set_dl_model_param (DLModelHandle, 'device', DLDevice)
         * 
         * Here, we run a short training of 10 epochs.
@@ -288,7 +292,7 @@ else
         Serialization := dict{}
         Serialization.type := 'final'
         Serialization.basename := BaseName+IndexFold
-        create_dl_train_param (DLModelHandle, 10, 1, 'true', 42, ['serialize'], [Serialization], TrainParam)
+        create_dl_train_param (DLModelHandle, NumEpochs, 1, 'true', 42, ['serialize'], [Serialization], TrainParam)
         * The training and thus the call of train_dl_model_batch ()
         * is done using the following procedure.
         train_dl_model (DLDataset, DLModelHandle, TrainParam, 0, TrainResults, TrainInfos, EvaluationInfos)
